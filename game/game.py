@@ -161,8 +161,11 @@ class Game:
         ]
         # Free-form scratchpad for the OPFOR-AI commander (persisted per campaign).
         self.stored_context: dict[str, str] = {}
+        # The BLUFOR AI's own notes, kept apart so neither AI reads the other's plans.
+        self.blufor_stored_context: dict[str, str] = {}
         # A turn can have deliberate ground/economy orders and no air missions.
         self.opfor_ai_orders_turn: int | None = None
+        self.blufor_ai_orders_turn: int | None = None
         # Per-turn loss summaries for the OPFOR-AI prev_turns after-action.
         self.debrief_history: list[dict[str, int]] = []
         # The last debriefing, as data. The window used to be the only place the report
@@ -181,6 +184,8 @@ class Game:
         # OPFOR-AI API token, persisted so a campaign keeps the same connect URL across
         # restarts of this save (an LLM reconnects without a new token each session).
         self.opfor_ai_token: str = secrets.token_urlsafe()
+        # The BLUFOR AI's token: a client holding it commands blue, and only blue.
+        self.blufor_ai_token: str = secrets.token_urlsafe()
         # Missiles left per cruise-missile ship group, keyed by TheaterGroup.group_name.
         # Only groups that have fired appear here; game.cruise_raids reads the stock of
         # the rest from their living hulls. Written solely at the turn boundary, so
@@ -255,6 +260,10 @@ class Game:
             self.stored_context = {}
         if not hasattr(self, "opfor_ai_orders_turn"):
             self.opfor_ai_orders_turn = None
+        if not hasattr(self, "blufor_ai_orders_turn"):
+            self.blufor_ai_orders_turn = None
+        if not hasattr(self, "blufor_stored_context"):
+            self.blufor_stored_context = {}
         if not hasattr(self, "debrief_history"):
             self.debrief_history = []
         if not hasattr(self, "last_debriefing_report"):
@@ -272,6 +281,8 @@ class Game:
         if not getattr(self, "opfor_ai_token", None):
             # Pre-feature save: mint a token now; it sticks once this save is written.
             self.opfor_ai_token = secrets.token_urlsafe()
+        if not getattr(self, "blufor_ai_token", None):
+            self.blufor_ai_token = secrets.token_urlsafe()
         # Regenerate any state that was not persisted.
         self.on_load()
 

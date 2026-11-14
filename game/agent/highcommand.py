@@ -33,7 +33,9 @@ def high_command(game: Game, side: str, history: int = HISTORY_SHOWN) -> dict:
     count = game.settings.high_command_orders
     return {
         "enabled": bool(game.settings.high_command_enabled),
-        "active": bool(game.opfor_high_command_active),
+        # Blue's High Command is the player's own and always runs; red's only when an
+        # AI commands red.
+        "active": bool(player.is_blue or game.opfor_high_command_active),
         "turn": game.turn,
         "requests": [_request(game, order, count) for order in command.orders],
         "tickets": [

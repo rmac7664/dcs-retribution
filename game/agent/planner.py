@@ -225,6 +225,69 @@ def _apply_loadouts(package, flight_specs) -> None:
             break
 
 
+def match_start_type(flight, players_before: int) -> None:
+    """Give a flight the campaign's player or AI start type when its crew changes
+    between AI only and having players, as Edit Flight does when a pilot is picked."""
+    from game.theater import OffMapSpawn
+
+    players = getattr(flight.roster, "player_count", 0)
+    if (players_before > 0) == (players > 0):
+        return
+    if isinstance(flight.departure, OffMapSpawn):
+        return
+    if flight.departure.required_aircraft_start_type is not None:
+        return
+    settings = flight.coalition.game.settings
+    flight.start_type = (
+        settings.default_start_type_client if players else settings.default_start_type
+    )
+
+
+def seat_players(flight, seats: int) -> None:
+    """Make the first ``seats`` seats player-flown and the rest AI, as the Player
+    checkbox in Edit Flight does.
+
+    A free pilot already marked as a player takes a player seat first, so the human
+    keeps his own named pilot; otherwise the pilot in the seat is marked as a player.
+    A player seat that should be AI goes to a free AI pilot, or the pilot in it stops
+    being a player. Airframes the human cannot fly, and tasks that are AI only, get no
+    player seats.
+    """
+    roster = flight.roster
+    squadron = flight.squadron
+    before = roster.player_count
+    flyable = bool(getattr(getattr(squadron, "aircraft", None), "flyable", True))
+    if not roster.allow_players or not flyable:
+        seats = 0
+    for seat in range(roster.max_size):
+        current = roster.pilot_at(seat)
+        want_player = seat < seats
+        if current is not None and current.player == want_player:
+            continue
+        spare = [p for p in squadron.available_pilots if p.player == want_player]
+        if spare:
+            roster.set_pilot(seat, spare[0])
+        elif current is not None:
+            current.player = want_player
+    match_start_type(flight, before)
+
+
+def _apply_players(package, flight_specs) -> None:
+    """Crew each spec'd flight with the number of player seats it asks for."""
+    used: set[int] = set()
+    for flight_spec in flight_specs:
+        seats = getattr(flight_spec, "player_seats", None)
+        if seats is None:
+            continue
+        task = _flight_type(flight_spec.task)
+        for flight in package.flights:
+            if id(flight) in used or flight.flight_type != task:
+                continue
+            seat_players(flight, max(0, int(seats)))
+            used.add(id(flight))
+            break
+
+
 def _apply_tot_offsets(package, flight_specs) -> None:
     """Give each spec'd flight its own time over target relative to the package's."""
     used: set[int] = set()
@@ -704,6 +767,7 @@ def create_packages(
                     continue
                 coalition.ato.add_package(package)
                 try:
+                    _apply_players(package, keep)
                     _apply_loadouts(package, keep)
                     _apply_tot_offsets(package, keep)
                     _apply_remain(package, keep)
@@ -802,6 +866,7 @@ def evaluate_package(
         # again (a package's aircraft are returned when it leaves the ATO) — net-zero.
         coalition.ato.add_package(package)
         try:
+            _apply_players(package, spec.flights)
             _apply_loadouts(package, spec.flights)
             _apply_remain(package, spec.flights)
             _apply_tot(package, spec, now)
@@ -2523,9 +2588,11 @@ def set_flight_crew(
             error=f"seat {seat} does not exist; this flight has "
             f"{flight.roster.max_size}",
         )
+    players_before = getattr(flight.roster, "player_count", 0)
     if pilot_name is None:
         current = flight.roster.pilot_at(seat)
         flight.roster.set_pilot(seat, None)
+        match_start_type(flight, players_before)
         who = current.name if current is not None else "nobody"
         return schemas.OpResult(ok=True, detail=f"seat {seat} emptied (was {who})")
 
@@ -2550,4 +2617,5 @@ def set_flight_crew(
         flight.roster.set_pilot(seat, matches[0])
     except ValueError as exc:
         return schemas.OpResult(ok=False, error=str(exc))
+    match_start_type(flight, players_before)
     return schemas.OpResult(ok=True, detail=f"{pilot_name} takes seat {seat}")

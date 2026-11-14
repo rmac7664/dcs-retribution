@@ -16,11 +16,13 @@ from mcp.server.transport_security import TransportSecuritySettings
 from game.agent import schemas, service
 
 mcp = FastMCP(
-    "DCS Escalation OPFOR AI",
+    "DCS Escalation AI commander",
     instructions=(
-        "Plan the enemy (red/OPFOR) turn of a DCS Escalation campaign. Call "
-        "`start` then `howtoplay` once, then on each 'your turn': read "
-        "turn_context/get_packages, create_packages / buy / stances. The toolbar "
+        "Command one side of a DCS Escalation campaign: red (OPFOR) or blue "
+        "(BLUFOR), whichever your connection's token commands. Call `start` then "
+        "`howtoplay` once (they say which side you command), then on each 'your "
+        "turn': read turn_context/get_packages, create_packages / buy / stances. "
+        "Leave `side` out of every call: it defaults to your own side. The toolbar "
         "robot lights up on its own with every call — nothing to toggle on/off."
     ),
     stateless_http=True,
@@ -65,7 +67,7 @@ def _tool(*args: Any, **kwargs: Any) -> Callable[[Callable], Any]:
 
 
 @_tool()
-def turn_context(side: str = "red") -> dict:
+def turn_context(side: str = "") -> dict:
     """Operational picture: situation, economy, control points, air wing, targets,
     threats (blue's air-defense umbrellas ranked by reach — incl. SAM-armed ships),
     naval (YOUR movable ship groups and carriers — reposition them with move_ship), and
@@ -80,7 +82,7 @@ def settings() -> dict:
 
 
 @_tool()
-def map_image(side: str = "red", bbox: str | None = None) -> Image:
+def map_image(side: str = "", bbox: str | None = None) -> Image:
     """Rendered PNG strategic map for `side` (control points, front lines, threat
     umbrellas, your naval) for visual analysis. Optional `bbox` = "s,w,n,e" (lat/lng
     south,west,north,east) zooms in."""
@@ -88,7 +90,7 @@ def map_image(side: str = "red", bbox: str | None = None) -> Image:
 
 
 @_tool()
-def high_command(side: str = "red", history: int = 20) -> dict:
+def high_command(side: str = "", history: int = 20) -> dict:
     """Your High Command: the requests it has given you (what each asks, the target
     id to plan against, turns left, why, and the prize), your tickets with the picks
     each asks, the effects and loans running, and the latest `history` entries."""
@@ -96,21 +98,21 @@ def high_command(side: str = "red", history: int = 20) -> dict:
 
 
 @_tool()
-def ticket_choices(ticket: int, picked: list[str], side: str = "red") -> dict:
+def ticket_choices(ticket: int, picked: list[str], side: str = "") -> dict:
     """The next pick ticket `ticket` (its index) asks for, given the choice keys picked
     so far in order; with every step answered, what spending it gives."""
     return service.ticket_choices(side, ticket, picked)
 
 
 @_tool()
-def spend_ticket(ticket: int, picked: list[str], side: str = "red") -> dict:
+def spend_ticket(ticket: int, picked: list[str], side: str = "") -> dict:
     """Spend ticket `ticket` (its index) on the choice keys picked, one per step. It is
     gone once spent; one that cannot be given now stays, with the reason."""
     return _dump(service.spend_ticket(side, ticket, picked))
 
 
 @_tool()
-def aircraft_pylons(squadron_id: str, side: str = "red") -> dict:
+def aircraft_pylons(squadron_id: str, side: str = "") -> dict:
     """Weapons each pylon of a squadron's airframe accepts (only weapons available this
     campaign), so you can build a valid custom payload. Returns
     {aircraft, pylons: {pylon_num: [clsids]}, weapons: {clsid: human name}}."""
@@ -118,16 +120,14 @@ def aircraft_pylons(squadron_id: str, side: str = "red") -> dict:
 
 
 @_tool()
-def aircraft_loadouts(squadron_id: str, side: str = "red") -> dict:
+def aircraft_loadouts(squadron_id: str, side: str = "") -> dict:
     """Named ready-made loadouts for a squadron's airframe (pick one by name in a flight,
     or build a custom payload from aircraft_pylons)."""
     return service.aircraft_loadouts(side, squadron_id)
 
 
 @_tool()
-def validate_payload(
-    squadron_id: str, payload: dict[int, str], side: str = "red"
-) -> dict:
+def validate_payload(squadron_id: str, payload: dict[int, str], side: str = "") -> dict:
     """Check a {pylon: clsid} payload against a squadron's airframe before putting it on a
     flight. Returns {ok, aircraft, errors: {pylon: reason}} — errors omitted when valid.
     """
@@ -135,7 +135,7 @@ def validate_payload(
 
 
 @_tool()
-def squadron_pilots(squadron_id: str, side: str = "red") -> dict:
+def squadron_pilots(squadron_id: str, side: str = "") -> dict:
     """A squadron's roster: each pilot's rank, experience, skill, wounds and the flight he
     is already crewing. Pilots without `assigned_to` are the ones free to task. Squadron
     ids come from turn_context."""
@@ -143,7 +143,7 @@ def squadron_pilots(squadron_id: str, side: str = "red") -> dict:
 
 
 @_tool()
-def pilot_record(squadron_id: str, pilot_name: str, side: str = "red") -> dict:
+def pilot_record(squadron_id: str, pilot_name: str, side: str = "") -> dict:
     """Everything the campaign remembers about one pilot: every kill with its turn and
     weapon, what he has survived, how he died and who did it, his whole morale log, and
     what he thinks of the men around him. squadron_pilots carries the counts; this is
@@ -152,7 +152,7 @@ def pilot_record(squadron_id: str, pilot_name: str, side: str = "red") -> dict:
 
 
 @_tool()
-def flight_crew(flight_id: str, side: str = "red") -> dict:
+def flight_crew(flight_id: str, side: str = "") -> dict:
     """Who is in each seat of a flight, and which of the squadron's pilots are still free.
     Seat numbers are what set_flight_crew expects."""
     return service.flight_crew(side, flight_id)
@@ -160,7 +160,7 @@ def flight_crew(flight_id: str, side: str = "red") -> dict:
 
 @_tool()
 def set_flight_crew(
-    flight_id: str, seat: int, pilot_name: str | None = None, side: str = "red"
+    flight_id: str, seat: int, pilot_name: str | None = None, side: str = ""
 ) -> dict:
     """Put a named pilot in a seat of a flight, or empty it by leaving pilot_name out.
     Refuses anyone dead, wounded, on leave or already flying -- a pilot can only be in one
@@ -174,7 +174,7 @@ def answer_leave_request(
     pilot_name: str,
     grant: bool,
     turns: int = 0,
-    side: str = "red",
+    side: str = "",
 ) -> dict:
     """Say yes or no to a pilot listed in turn_context.leave_requests. Granting takes him
     off the roster for the turns you allow -- never more than he asked, and 0 means all of
@@ -191,7 +191,7 @@ def set_pilot_leave(
     pilot_name: str,
     on_leave: bool = True,
     turns: int = 0,
-    side: str = "red",
+    side: str = "",
 ) -> dict:
     """Rest a pilot who never asked for leave, or call one back early -- the Air Wing's
     leave button, which the player can press on anybody. answer_leave_request only
@@ -204,7 +204,7 @@ def set_pilot_leave(
 
 
 @_tool()
-def get_waypoints(flight_id: str, side: str = "red") -> dict:
+def get_waypoints(flight_id: str, side: str = "") -> dict:
     """A flight's waypoints (idx, type, pos [lat,lng], alt_m) — read them before editing a
     route with edit_waypoint. Waypoint 0 is takeoff (immovable); none can be deleted."""
     return service.get_waypoints(side, flight_id)
@@ -217,7 +217,7 @@ def edit_waypoint(
     lat: float | None = None,
     lng: float | None = None,
     alt_m: float | None = None,
-    side: str = "red",
+    side: str = "",
 ) -> dict:
     """Move/adjust a flight's waypoint (position lat/lng and/or altitude alt_m), like the
     player dragging it on the map. Waypoint 0 (takeoff) is immovable and waypoints can
@@ -227,7 +227,7 @@ def edit_waypoint(
 
 @_tool()
 def set_flight_loadout(
-    flight_id: str, loadout: str | dict[int, str], side: str = "red"
+    flight_id: str, loadout: str | dict[int, str], side: str = ""
 ) -> dict:
     """Re-arm a flight that already exists, like the player's Payload tab. `loadout` is a
     name from aircraft_loadouts, or a custom {pylon: clsid} map. Use it on flights the
@@ -237,13 +237,13 @@ def set_flight_loadout(
 
 
 @_tool()
-def get_packages(side: str = "red") -> list:
+def get_packages(side: str = "") -> list:
     """Current ATO for a side — packages and flights with stable ids."""
     return _dump(service.get_packages(side))
 
 
 @_tool()
-def validate_plan(side: str = "red") -> dict:
+def validate_plan(side: str = "") -> dict:
     """Health-check the committed plan: each package's TOT vs the mission window and any
     uncrewed flights. ok=true means every package is crewed and on time (no changes made).
     Leftover crewed aircraft on the ramp are reported as a soft `issues` warning (they don't
@@ -339,7 +339,7 @@ def buy_ground(side: str, cp_id: str, unit_name: str, quantity: int = 1) -> dict
 
 @_tool()
 def set_package_shared_route(
-    index: int, single_route_for_all_flights: bool, side: str = "red"
+    index: int, single_route_for_all_flights: bool, side: str = ""
 ) -> dict:
     """Toggle a package's shared route. Incompatible mission waypoints are refused.
 
@@ -353,7 +353,7 @@ def set_package_shared_route(
 
 
 @_tool()
-def ground_object_options(tgo_id: str, side: str = "red") -> dict:
+def ground_object_options(tgo_id: str, side: str = "") -> dict:
     """What one of YOUR ground objects (a SAM/EWR/armor/ship/missile/coastal site — a tgo
     id from turn_context.targets or your own sites) can be REBUILT into: the force-groups,
     layouts, and per-group selectable unit types + counts, with the default price and the
@@ -370,7 +370,7 @@ def rebuild_ground_object(
     force_group: str,
     layout: str,
     groups: list[dict] | None = None,
-    side: str = "red",
+    side: str = "",
 ) -> dict:
     """Replace/UPGRADE one of your ground objects (SAM/EWR/armor/ship/missile/coastal) with a
     chosen `force_group` + `layout` (names from ground_object_options) — e.g. swap an SA-3
@@ -437,7 +437,7 @@ def relocate_squadron(
 
 
 @_tool()
-def workshops(side: str = "red") -> list[dict]:
+def workshops(side: str = "") -> list[dict]:
     """Own base mechanics, damaged airframes with health, repair queue and forecasts."""
     return service.workshops(side)
 
@@ -479,7 +479,7 @@ def transfer_ground(
 
 @_tool()
 def ground_movement_options(
-    source_id: str, source_kind: str = "armor", side: str = "red"
+    source_id: str, source_kind: str = "armor", side: str = ""
 ) -> dict:
     """Read own unit IDs/mobility (source_kind=armor or sam), or base stock (source_kind=base)."""
     return service.ground_movement_options(side, source_id, source_kind)
@@ -498,13 +498,13 @@ def dispatch_ground_movement(request: schemas.GroundMovementDispatchRequest) -> 
 
 
 @_tool()
-def ground_movements(side: str = "red") -> list[dict]:
+def ground_movements(side: str = "") -> list[dict]:
     """Your saved reserve movements: positions, progress, losses, arrival estimates and pause reasons."""
     return service.ground_movements(side)
 
 
 @_tool()
-def stop_ground_movement(order_id: str, side: str = "red") -> dict:
+def stop_ground_movement(order_id: str, side: str = "") -> dict:
     """Stop your order and unload survivors at its campaign position. No return or refund; works with Ground Movement disabled."""
     return service.stop_ground_movement(side, order_id)
 
@@ -516,13 +516,13 @@ def buy_sam_trucks(request: schemas.BuySamTrucksRequest) -> dict:
 
 
 @_tool()
-def missile_launchers(side: str = "red") -> list[dict]:
+def missile_launchers(side: str = "") -> list[dict]:
     """Your operational land-attack missile sites/ships, engagement envelopes and assignments."""
     return service.missile_launchers(side)
 
 
 @_tool()
-def missile_options(source_id: str, side: str = "red") -> dict:
+def missile_options(source_id: str, side: str = "") -> dict:
     """Own launcher ranges and known enemy objectives, with in-range flags."""
     return service.missile_options(side, source_id)
 
@@ -540,7 +540,7 @@ def assign_missile_target(request: schemas.MissileTargetRequest) -> dict:
 
 
 @_tool()
-def clear_missile_target(source_id: str, side: str = "red") -> dict:
+def clear_missile_target(source_id: str, side: str = "") -> dict:
     """Cancel your own launcher's persistent missile target."""
     return service.clear_missile_target(side, source_id)
 

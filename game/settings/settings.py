@@ -370,6 +370,19 @@ class Settings:
             "this."
         ),
     )
+    blufor_ai_enabled: bool = boolean_option(
+        "Allow BLUFOR AI control (external LLM plans blue)",
+        page=CAMPAIGN_MANAGEMENT_PAGE,
+        section=OPFOR_AI_SECTION,
+        default=False,
+        detail=(
+            "An external LLM commands your own side as well: it plans blue's whole air "
+            "tasking each turn, including the flights you fly, and may buy and sell "
+            "with blue's budget. It connects with its own link, shown below, and can "
+            "never read red's own view. If it issues no orders by Take Off, the "
+            "scripted commander plans blue's turn instead."
+        ),
+    )
     high_command_enabled: bool = boolean_option(
         "Enable the High Command",
         page=CAMPAIGN_MANAGEMENT_PAGE,

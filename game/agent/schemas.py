@@ -35,6 +35,12 @@ class FlightSpec(BaseModel):
         # OR a custom {pylon_number: weapon_clsid} map (build it from /aircraft/pylons).
         # Omit to use the engine default for the task.
     )
+    player_seats: int | None = (
+        None  # BLUFOR AI only: how many seats, from the lead down, go to the human's own
+        # pilots (pilots marked "player" in the squadron roster). 0 = an all-AI flight.
+        # Leave it out to crew the flight by the campaign's auto-planner setting. Seats
+        # beyond the squadron's free player pilots stay with AI pilots.
+    )
     remain: bool = (
         False  # AIR_ASSAULT helicopters only: land at the objective and do NOT return
         # home (one-way assault, uses full ferry range). At turn end the survivors
@@ -135,33 +141,33 @@ class PilotLeaveResult(OpResult):
 
 
 class CreatePackagesRequest(BaseModel):
-    side: str = "red"
+    side: str = ""
     packages: list[PackageSpec]
 
 
 class EvaluatePackageRequest(BaseModel):
-    side: str = "red"
+    side: str = ""
     package: PackageSpec
 
 
 class PackageTotRequest(BaseModel):
-    side: str = "red"
+    side: str = ""
     tot_minutes: int | None = None  # minutes into the mission; null resets to ASAP
 
 
 class PackageSharedRouteRequest(BaseModel):
-    side: str = "red"
+    side: str = ""
     single_route_for_all_flights: bool
 
 
 class ValidatePayloadRequest(BaseModel):
-    side: str = "red"
+    side: str = ""
     squadron_id: str
     payload: dict[int, str]  # {pylon_number: weapon_clsid} to check
 
 
 class WaypointEditRequest(BaseModel):
-    side: str = "red"
+    side: str = ""
     flight_id: str
     waypoint_idx: int  # 1-based; 0 (takeoff) is immovable. Waypoints can't be deleted.
     lat: float | None = None
@@ -170,7 +176,7 @@ class WaypointEditRequest(BaseModel):
 
 
 class FlightCrewRequest(BaseModel):
-    side: str = "red"
+    side: str = ""
     flight_id: str
     seat: int  # 0-based, as listed by GET /flights/{id}/crew
     # His name or his `id` from the roster; null empties the seat. Prefer the id:
@@ -179,13 +185,13 @@ class FlightCrewRequest(BaseModel):
 
 
 class TicketRequest(BaseModel):
-    side: str = "red"
+    side: str = ""
     ticket: int  # its `index` in high_command.tickets
     picked: list[str] = []  # a choice `key` per step, in order
 
 
 class LeaveRequestAnswer(BaseModel):
-    side: str = "red"
+    side: str = ""
     squadron_id: str  # from turn_context.leave_requests
     pilot_name: str  # his name, or his `id` from the roster (preferred)
     grant: bool
@@ -193,7 +199,7 @@ class LeaveRequestAnswer(BaseModel):
 
 
 class PilotLeaveRequest(BaseModel):
-    side: str = "red"
+    side: str = ""
     squadron_id: str  # from turn_context.air_wing
     # From squadrons/{id}/pilots: his name or his `id` (preferred). He need NOT
     # have asked for leave.
@@ -203,19 +209,19 @@ class PilotLeaveRequest(BaseModel):
 
 
 class FlightLoadoutRequest(BaseModel):
-    side: str = "red"
+    side: str = ""
     flight_id: str
     loadout: str | dict[int, str]  # a name from /aircraft/loadouts, or {pylon: clsid}
 
 
 class BuyAircraftRequest(BaseModel):
-    side: str = "red"
+    side: str = ""
     squadron_id: str
     quantity: int = 1
 
 
 class BuyGroundRequest(BaseModel):
-    side: str = "red"
+    side: str = ""
     cp_id: str
     unit_name: str
     quantity: int = 1
@@ -233,7 +239,7 @@ class RebuildGroupSpec(BaseModel):
 
 
 class RebuildGroundObjectRequest(BaseModel):
-    side: str = "red"
+    side: str = ""
     tgo_id: str
     force_group: str  # a force-group name from ground_object_options
     layout: str  # a layout name from ground_object_options
@@ -243,32 +249,32 @@ class RebuildGroundObjectRequest(BaseModel):
 
 
 class StanceRequest(BaseModel):
-    side: str = "red"
+    side: str = ""
     friendly_cp_id: str
     enemy_cp_id: str
     stance: str
 
 
 class HireAircraftMechanicRequest(BaseModel):
-    side: str = "red"
+    side: str = ""
     cp_id: str
 
 
 class SellDamagedAircraftRequest(BaseModel):
-    side: str = "red"
+    side: str = ""
     squadron_id: str
     repair_id: str
 
 
 class RelocateSquadronRequest(BaseModel):
     confirm_damaged_sale: bool = False
-    side: str = "red"
+    side: str = ""
     squadron_id: str
     dest_cp_id: str
 
 
 class TransferGroundRequest(BaseModel):
-    side: str = "red"
+    side: str = ""
     origin_cp_id: str
     dest_cp_id: str
     unit_name: str
@@ -280,7 +286,7 @@ class GroundMovementRequest(BaseModel):
     """Preview an existing armor detachment or deploy counted base stock."""
 
     model_config = ConfigDict(extra="forbid")
-    side: str = "red"
+    side: str = ""
     source_id: UUID
     source_kind: Literal["armor", "base", "sam"] = "armor"
     unit_ids: list[StrictInt] | None = Field(
@@ -302,13 +308,13 @@ class GroundMovementDispatchRequest(GroundMovementRequest):
 
 class StopGroundMovementRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    side: str = "red"
+    side: str = ""
     order_id: UUID
 
 
 class BuySamTrucksRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    side: str = "red"
+    side: str = ""
     source_id: UUID
     unit_type: str
     quantity: StrictInt = Field(gt=0, le=1000)
@@ -316,7 +322,7 @@ class BuySamTrucksRequest(BaseModel):
 
 class MissileTargetRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    side: str = "red"
+    side: str = ""
     source_id: UUID
     target_id: UUID | None = None
     target_name: str | None = Field(default=None, max_length=200)
@@ -326,20 +332,20 @@ class MissileTargetRequest(BaseModel):
 
 
 class MoveShipRequest(BaseModel):
-    side: str = "red"
+    side: str = ""
     ship_id: str  # a ship-group OR carrier id from turn_context.naval
     lat: float | None = None  # destination; omit lat AND lng to cancel a pending move
     lng: float | None = None
 
 
 class RepairRequest(BaseModel):
-    side: str = "red"
+    side: str = ""
     id: str  # a repair-target id from turn_context.repairs (ground object/building/runway)
     quantity: StrictInt | None = Field(default=None, gt=0)
     unit_ids: list[StrictInt] | None = Field(default=None, min_length=1)
 
 
 class CancelBuildingRepairRequest(BaseModel):
-    side: str = "red"
+    side: str = ""
     id: str
     unit_ids: list[StrictInt] | None = Field(default=None, min_length=1)

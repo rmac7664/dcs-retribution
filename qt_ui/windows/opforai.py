@@ -1,4 +1,4 @@
-"""Live OPFOR commander status and connection controls."""
+"""Live AI commander status and connection controls (OPFOR, BLUFOR or both)."""
 
 from __future__ import annotations
 
@@ -26,6 +26,34 @@ from qt_ui.widgets.cards import card
 from qt_ui.widgets.controls import style_button
 
 
+def commander_name(settings: Any) -> str:
+    """What the toolbar calls the AI: whichever sides an LLM commands."""
+    red = bool(getattr(settings, "opfor_ai_enabled", False))
+    blue = bool(getattr(settings, "blufor_ai_enabled", False))
+    if red and blue:
+        return "AI commanders"
+    return "BLUFOR AI" if blue else "OPFOR AI"
+
+
+def enabled_sides(settings: Any) -> list[str]:
+    sides = []
+    if getattr(settings, "opfor_ai_enabled", False):
+        sides.append("red")
+    if getattr(settings, "blufor_ai_enabled", False):
+        sides.append("blue")
+    return sides or ["red"]
+
+
+def _settings() -> Any:
+    try:
+        from game.server import GameContext
+
+        game = GameContext.get()
+    except Exception:
+        return None
+    return getattr(game, "settings", None)
+
+
 def status_label(snapshot: dict[str, Any]) -> str:
     if snapshot["cancelled"]:
         return "Cancel requested"
@@ -41,6 +69,7 @@ class CommanderButton(QPushButton):
         self._angle = 0
         self._state = ""
         self._ink = "#8FC3F0"
+        self._name = "OPFOR AI"
         self.setIconSize(QSize(20, 20))
         self.setAccessibleName("OPFOR AI commander status")
         self._animation = QTimer(self)
@@ -48,13 +77,20 @@ class CommanderButton(QPushButton):
         self._animation.timeout.connect(self._advance)
         self.set_snapshot({"active": False, "cancelled": False, "status": ""})
 
+    def set_name(self, name: str) -> None:
+        """Name the button after the side or sides an LLM commands."""
+        if name != self._name:
+            self._name = name
+            self._state = ""
+            self.setAccessibleName(f"{name} commander status")
+
     def set_snapshot(self, snapshot: dict[str, Any]) -> None:
         state = status_label(snapshot)
         self._active = bool(snapshot["active"] and not snapshot["cancelled"])
         self._ink = "#E7BC77" if self._active else "#8FC3F0"
         if state != self._state:
             self._state = state
-            self.setText(f"OPFOR AI · {state}")
+            self.setText(f"{self._name} · {state}")
             style_button(self, "primary" if self._active else "normal")
         self.setToolTip(
             f"{state}\n{snapshot['status'] or 'Waiting for commander activity'}\nClick to view status and connections"
@@ -113,7 +149,10 @@ class CommanderButton(QPushButton):
 class OpforAiDialog(QDialog):
     def __init__(self, parent: Optional[QWidget] = None) -> None:
         super().__init__(parent)
-        self.setWindowTitle("OPFOR AI Commander")
+        self.sides = enabled_sides(_settings())
+        both = len(self.sides) > 1
+        name = commander_name(_settings())
+        self.setWindowTitle("AI Commanders" if both else f"{name} Commander")
         self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
         self.setMinimumSize(640, 540)
         self.resize(760, 660)
@@ -129,7 +168,11 @@ class OpforAiDialog(QDialog):
         summary = card()
         summary_layout = QVBoxLayout(summary)
         heading = QHBoxLayout()
-        title = QLabel("OPFOR COMMANDER")
+        title = QLabel(
+            "AI COMMANDERS"
+            if both
+            else ("BLUFOR COMMANDER" if self.sides == ["blue"] else "OPFOR COMMANDER")
+        )
         title.setStyleSheet("color: #F2F7FA; font-size: 18px; font-weight: 600;")
         heading.addWidget(title)
         heading.addStretch()
@@ -155,13 +198,20 @@ class OpforAiDialog(QDialog):
 
         connections = card()
         connection_layout = QVBoxLayout(connections)
-        connection_layout.addWidget(QLabel("CONNECT YOUR COMMANDER"))
+        connection_layout.addWidget(
+            QLabel("CONNECT YOUR COMMANDERS" if both else "CONNECT YOUR COMMANDER")
+        )
         self.fields: list[QLineEdit] = []
         self.copy_buttons: list[QPushButton] = []
-        for caption in ("REST", "MCP"):
+        captions = [
+            (f"{side.upper()} {kind}" if both else kind)
+            for side in self.sides
+            for kind in ("REST", "MCP")
+        ]
+        for caption in captions:
             row = QHBoxLayout()
             label = QLabel(caption)
-            label.setFixedWidth(44)
+            label.setFixedWidth(84 if both else 44)
             row.addWidget(label)
             field = QLineEdit()
             field.setReadOnly(True)
@@ -180,6 +230,13 @@ class OpforAiDialog(QDialog):
         connection_actions = QHBoxLayout()
         connection_actions.addStretch()
         refresh = style_button(QPushButton("Refresh connections"))
+        if both:
+            side_note = QLabel(
+                "Each side has its own links. The token in a link decides which side "
+                "the LLM holding it commands; give each LLM only its own side's link."
+            )
+            side_note.setWordWrap(True)
+            connection_layout.addWidget(side_note)
         refresh.clicked.connect(self._read_connections)
         connection_actions.addWidget(refresh)
         connection_layout.addLayout(connection_actions)
@@ -216,12 +273,16 @@ class OpforAiDialog(QDialog):
         from game.agent import service
 
         try:
-            urls = (service.connect_url(), service.mcp_url())
+            urls: tuple[str, ...] = tuple(
+                url
+                for side in self.sides
+                for url in (service.connect_url(side), service.mcp_url(side))
+            )
             self.connection_note.setText(
                 "Choose the connection supported by your AI client. URLs include the access token."
             )
         except Exception:
-            urls = ("", "")
+            urls = ("",) * len(self.fields)
             self.connection_note.setText(
                 "Connection details are unavailable until the campaign server is ready."
             )

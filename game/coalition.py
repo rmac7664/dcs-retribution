@@ -242,12 +242,15 @@ class Coalition:
             ensure_transport_squadron(self.game, self)
             request_more_transports(self.game, self)
 
-        # When the LLM commands OPFOR, leave red's air plan empty for it to author
-        # via the API. The scripted commander still runs as a fallback at Take Off if
-        # the AI issues no orders (see game.agent.service.run_opfor_fallback_if_needed).
-        # Procurement still runs so red reinforces automatically either way.
-        ai_controls_red = self.player.is_red and self.game.settings.opfor_ai_enabled
-        if not is_turn_0 and not ai_controls_red:
+        # When an LLM commands this side, leave its air plan empty for the LLM to
+        # author via the API. The scripted commander still runs as a fallback at Take
+        # Off if the AI issues no orders (see game.agent.service.run_fallback_if_needed).
+        # Procurement still runs as before either way.
+        from game.agent import commander
+
+        side = commander.BLUE if self.player.is_blue else commander.RED
+        ai_controls_side = commander.ai_enabled(self.game, side)
+        if not is_turn_0 and not ai_controls_side:
             self.plan_missions(self.game.conditions.start_time)
         if self.game.settings.logistics_enabled:
             # After scheduling, so take-off times are final.

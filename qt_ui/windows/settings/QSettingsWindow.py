@@ -720,32 +720,45 @@ class AutoSettingsLayout(QGridLayout):
         refresh()
 
     def _wire_opfor_ai(self) -> None:
-        """Show the REST/MCP connect URLs when OPFOR AI control is enabled."""
-        master = self.settings_map.get("opfor_ai_enabled")
+        """Show each side's REST/MCP connect URLs when its AI control is enabled.
+
+        Each side has its own links: the token in a link decides which side the LLM
+        holding it commands.
+        """
+        self._wire_ai_links(
+            "opfor_ai_enabled",
+            "red",
+            "<b>Connect the RED (OPFOR) LLM (paste a URL):</b>",
+        )
+        self._wire_ai_links(
+            "blufor_ai_enabled",
+            "blue",
+            "<b>Connect the BLUE (BLUFOR) LLM (paste a URL):</b>",
+        )
+
+    def _wire_ai_links(self, setting: str, side: str, title: str) -> None:
+        master = self.settings_map.get(setting)
 
         box = QWidget()
         v = QVBoxLayout(box)
         v.setContentsMargins(0, 4, 0, 0)
-        v.addWidget(QLabel("<b>Connect your LLM (paste a URL):</b>"))
-        self._opfor_ai_rest = self._url_row(v, "REST — any HTTP/REST client or curl")
-        self._opfor_ai_mcp = self._url_row(v, "MCP — any MCP-compatible client")
+        v.addWidget(QLabel(title))
+        rest = self._url_row(v, "REST — any HTTP/REST client or curl")
+        mcp = self._url_row(v, "MCP — any MCP-compatible client")
         self.addWidget(box, self.rowCount(), 0, 1, SLACK_COLUMN + 1)
-        self._opfor_ai_box = box
 
         def refresh() -> None:
             show = bool(master and master.isChecked())
-            self._opfor_ai_box.setVisible(show)
+            box.setVisible(show)
             if show:
                 try:
                     from game.agent import service
 
-                    self._opfor_ai_rest.setText(service.connect_url())
-                    self._opfor_ai_mcp.setText(service.mcp_url())
+                    rest.setText(service.connect_url(side))
+                    mcp.setText(service.mcp_url(side))
                 except Exception:
-                    self._opfor_ai_rest.setText(
-                        "(start a campaign to generate the URL)"
-                    )
-                    self._opfor_ai_mcp.setText("")
+                    rest.setText("(start a campaign to generate the URL)")
+                    mcp.setText("")
 
         if master is not None:
             master.toggled.connect(lambda _=None: refresh())

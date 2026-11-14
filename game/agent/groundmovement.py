@@ -1,4 +1,7 @@
-"""RED reserve movement using the same rules and commands as the player."""
+"""AI commander reserve movement using the same rules and commands as the player.
+
+Every call acts for one side, ``owner``: red unless the caller says otherwise.
+"""
 
 from __future__ import annotations
 
@@ -44,10 +47,13 @@ if TYPE_CHECKING:
 
 
 def _armor(
-    game: Game, source_id: UUID, source_kind: str = "armor"
+    game: Game,
+    source_id: UUID,
+    source_kind: str = "armor",
+    owner: Player = Player.RED,
 ) -> VehicleGroupGroundObject | IadsGroundObject:
     try:
-        source = armor_source(game, source_id, Player.RED)
+        source = armor_source(game, source_id, owner)
         expected = (
             IadsGroundObject if source_kind == "sam" else VehicleGroupGroundObject
         )
@@ -60,9 +66,9 @@ def _armor(
         ) from exc
 
 
-def _base(game: Game, source_id: UUID) -> ControlPoint:
+def _base(game: Game, source_id: UUID, owner: Player = Player.RED) -> ControlPoint:
     try:
-        return base_source(game, source_id, Player.RED)
+        return base_source(game, source_id, owner)
     except (ValueError, PermissionError) as exc:
         raise ValueError("Unknown own ground base") from exc
 
@@ -161,10 +167,12 @@ def context(game: Game, owner: Player) -> views.GroundMovementContextView | None
     )
 
 
-def options(game: Game, source_id: UUID, source_kind: str) -> dict[str, Any]:
+def options(
+    game: Game, source_id: UUID, source_kind: str, owner: Player = Player.RED
+) -> dict[str, Any]:
     if source_kind in ("armor", "sam"):
-        _armor(game, source_id, source_kind)
-        result = asdict(armor_movement_options(game, source_id, Player.RED))
+        _armor(game, source_id, source_kind, owner)
+        result = asdict(armor_movement_options(game, source_id, owner))
         result["source_id"] = str(source_id)
         result["in_transit"] = active_transit(game, source_id) is not None
         if result["in_transit"]:
@@ -172,7 +180,7 @@ def options(game: Game, source_id: UUID, source_kind: str) -> dict[str, Any]:
             for unit in result["units"]:
                 unit["selectable"] = False
     elif source_kind == "base":
-        base = _base(game, source_id)
+        base = _base(game, source_id, owner)
         result = {
             "source_id": str(source_id),
             "enabled": enabled(game.settings),
@@ -195,13 +203,13 @@ def options(game: Game, source_id: UUID, source_kind: str) -> dict[str, Any]:
     if source_kind in ("armor", "sam"):
         from game.groundmovement.samtrucks import sam_truck_options
 
-        trucks = asdict(sam_truck_options(game, source_id, Player.RED))
+        trucks = asdict(sam_truck_options(game, source_id, owner))
         trucks["source_id"] = str(source_id)
         result["towing_trucks"] = trucks
     result["bases"] = [
         {"id": str(cp.id), "name": cp.name}
         for cp in game.theater.controlpoints
-        if cp.is_friendly(Player.RED) and not cp.is_fleet and cp.can_deploy_ground_units
+        if cp.is_friendly(owner) and not cp.is_fleet and cp.can_deploy_ground_units
     ]
     result["fronts"] = [
         {
@@ -210,9 +218,9 @@ def options(game: Game, source_id: UUID, source_kind: str) -> dict[str, Any]:
             "name": f"{cp.name} / {enemy.name}",
         }
         for cp in game.theater.controlpoints
-        if cp.is_friendly(Player.RED) and not cp.is_fleet and cp.can_deploy_ground_units
+        if cp.is_friendly(owner) and not cp.is_fleet and cp.can_deploy_ground_units
         for enemy in cp.front_lines
-        if not enemy.is_friendly(Player.RED)
+        if not enemy.is_friendly(owner)
     ]
     if source_kind == "sam":
         result["bases"] = []
@@ -248,17 +256,17 @@ def _position(
 
 
 def preview(
-    game: Game, request: schemas.GroundMovementRequest
+    game: Game, request: schemas.GroundMovementRequest, owner: Player = Player.RED
 ) -> ArmorMovementPreview | BaseMovementPreview:
     if request.source_kind == "base":
-        _base(game, request.source_id)
+        _base(game, request.source_id, owner)
     else:
-        _armor(game, request.source_id, request.source_kind)
+        _armor(game, request.source_id, request.source_kind, owner)
         if request.units is not None or not request.unit_ids:
             raise ValueError("Armor movement requires unit_ids, not units")
     destination = movement_destination(
         game,
-        Player.RED,
+        owner,
         DestinationKind(request.destination_kind),
         position=_position(game, request),
         base_id=request.base_id,
@@ -272,17 +280,19 @@ def preview(
         return preview_base_movement(
             game,
             request.source_id,
-            Player.RED,
+            owner,
             _selection(request),
             destination.position,
         )
     return preview_armor_movement(
-        game, request.source_id, Player.RED, request.unit_ids or [], destination
+        game, request.source_id, owner, request.unit_ids or [], destination
     )
 
 
-def preview_view(game: Game, request: schemas.GroundMovementRequest) -> dict[str, Any]:
-    result = preview(game, request)
+def preview_view(
+    game: Game, request: schemas.GroundMovementRequest, owner: Player = Player.RED
+) -> dict[str, Any]:
+    result = preview(game, request, owner)
     response: dict[str, Any] = {
         "source_id": str(request.source_id),
         "source_kind": request.source_kind,
@@ -320,14 +330,15 @@ def dispatch(
     game: Game,
     commands: GroundMovementCommands,
     request: schemas.GroundMovementDispatchRequest,
+    owner: Player = Player.RED,
 ) -> dict[str, Any]:
     commands.require_planning(game)
-    proposed = preview(game, request)
+    proposed = preview(game, request, owner)
     if request.source_kind == "base":
         transit = commands.dispatch_base(
             game,
             request.source_id,
-            Player.RED,
+            owner,
             _selection(request),
             proposed.destination.position,
             request.preview_token,
@@ -336,36 +347,39 @@ def dispatch(
         transit = commands.dispatch(
             game,
             request.source_id,
-            Player.RED,
+            owner,
             request.unit_ids or [],
             proposed.destination,
             request.preview_token,
         )
     result = next(
         item
-        for item in movement_reports(game, transit.detachment_id, Player.RED)
+        for item in movement_reports(game, transit.detachment_id, owner)
         if item.order_id == transit.order_id
     )
     return report(game, result).model_dump(exclude_none=True)
 
 
 def stop(
-    game: Game, commands: GroundMovementCommands, order_id: UUID
+    game: Game,
+    commands: GroundMovementCommands,
+    order_id: UUID,
+    owner: Player = Player.RED,
 ) -> dict[str, Any]:
     commands.require_planning(game)
     store = getattr(game, "ground_movements", None)
     if (
         store is None
         or order_id not in store.transits
-        or store.orders[order_id].owner is not Player.RED
+        or store.orders[order_id].owner is not owner
     ):
         raise ValueError("Unknown own ground movement")
     tgo_id = store.transits[order_id].detachment_id
-    armor_source(game, tgo_id, Player.RED)
-    commands.stop(game, order_id, Player.RED)
+    armor_source(game, tgo_id, owner)
+    commands.stop(game, order_id, owner)
     result = next(
         item
-        for item in movement_reports(game, tgo_id, Player.RED)
+        for item in movement_reports(game, tgo_id, owner)
         if item.order_id == order_id
     )
     return report(game, result).model_dump(exclude_none=True)

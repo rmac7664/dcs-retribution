@@ -242,11 +242,11 @@ def test_rest_transports_forward_building_selection(monkeypatch: Any) -> None:
     monkeypatch.setattr(service, "repair", repair_call)
     monkeypatch.setattr(service, "cancel_building_repair", cancel_call)
     routes.repair(schemas.RepairRequest(id="site", quantity=1))
-    repair_call.assert_called_once_with("red", "site", 1, None)
+    repair_call.assert_called_once_with("", "site", 1, None)
     routes.cancel_building_repair(
         schemas.CancelBuildingRepairRequest(id="site", unit_ids=[2])
     )
-    cancel_call.assert_called_once_with("red", "site", [2])
+    cancel_call.assert_called_once_with("", "site", [2])
 
 
 def test_receipts_survive_save_round_trips_and_old_units_have_a_default() -> None:

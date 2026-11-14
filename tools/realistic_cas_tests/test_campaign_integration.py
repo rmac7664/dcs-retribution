@@ -183,7 +183,7 @@ class CampaignIntegrationTests(unittest.TestCase):
         text = ast.unparse(launch)
         self.assertLess(
             text.index("validate_compatibility("),
-            text.index("run_opfor_fallback_if_needed("),
+            text.index("run_fallback_if_needed("),
         )
         self.assertIn("except RealisticCASConfigurationError", text)
         self.assertIn("Incompatible mission plugins", text)

@@ -365,11 +365,16 @@ class QTopPanel(QFrame):
     def _refresh_ai_status(self) -> None:
         from game.agent.session import AI_SESSION
 
+        from qt_ui.windows.opforai import commander_name
+
         s = self.game.settings if self.game else None
-        enabled = bool(s and s.opfor_ai_enabled)
+        enabled = bool(
+            s and (s.opfor_ai_enabled or getattr(s, "blufor_ai_enabled", False))
+        )
         self.ai_status_button.setVisible(enabled)
         if not enabled:
             return
+        self.ai_status_button.set_name(commander_name(s))
         snap = AI_SESSION.snapshot()
         self.ai_status_button.set_snapshot(snap)
 
@@ -629,14 +634,22 @@ class QTopPanel(QFrame):
             QMessageBox.warning(self, "Incompatible mission plugins", str(ex))
             return
 
-        # Fill an unplanned OPFOR air turn, but preserve ground orders and any
-        # deliberately empty air plan recorded by the external commander.
-        try:
-            from game.agent import service
+        # Fill an unplanned AI air turn for each side an LLM commands, but preserve
+        # ground orders and any deliberately empty air plan recorded by the external
+        # commander.
+        from game.agent import service
 
-            service.run_opfor_fallback_if_needed()
-        except Exception:
-            logging.exception("OPFOR-AI scripted fallback failed; continuing")
+        for side in ("red", "blue"):
+            try:
+                result = service.run_fallback_if_needed(side)
+            except Exception:
+                logging.exception(
+                    "%s AI scripted fallback failed; continuing", side.upper()
+                )
+                continue
+            if side == "blue" and result.get("ran"):
+                # Show the scripted plan in the ATO list before the mission starts.
+                self.game_model.ato_model.replace_from_game(player=True)
 
         if not self.game.ato_has_clients() and not self.confirm_no_client_launch():
             return

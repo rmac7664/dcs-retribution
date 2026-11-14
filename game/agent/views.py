@@ -45,6 +45,11 @@ _CAMPAIGN_STATE_FROM_RED = {
     "WIN": "red_losing",  # blue reached a winning condition
     "LOSS": "red_winning",  # blue lost all its points
 }
+_CAMPAIGN_STATE_FROM_BLUE = {
+    "CONTINUE": "ongoing",
+    "WIN": "blue_winning",
+    "LOSS": "blue_losing",
+}
 
 
 def player_for_side(side: str) -> Player:
@@ -768,8 +773,9 @@ def build_weather(game: Game) -> WeatherView:
     )
 
 
-def build_situation(game: Game) -> SituationView:
-    state = _CAMPAIGN_STATE_FROM_RED.get(game.check_win_loss().name, "ongoing")
+def build_situation(game: Game, side: str = "red") -> SituationView:
+    table = _CAMPAIGN_STATE_FROM_RED if side == "red" else _CAMPAIGN_STATE_FROM_BLUE
+    state = table.get(game.check_win_loss().name, "ongoing")
     return SituationView(
         turn=game.turn,
         date=game.current_day.isoformat(),
@@ -1696,7 +1702,7 @@ def build_turn_context(game: Game, side: str = "red") -> TurnContextView:
     targets = build_targets(game, side)
     return TurnContextView(
         side=side,
-        situation=build_situation(game),
+        situation=build_situation(game, side),
         economy=build_economy(game, side),
         control_points=[
             build_control_point(game, cp, player_for_side(side))

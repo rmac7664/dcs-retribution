@@ -29,7 +29,9 @@ def missile_api(missiles: Any, controls: Any, monkeypatch: pytest.MonkeyPatch) -
     w.enemy._coalition.player = Player.BLUE
     monkeypatch.setattr(GameContext, "_game_model", controls.model, raising=False)
     monkeypatch.setattr(service, "note_ai_activity", lambda: None)
-    monkeypatch.setattr(service, "_missile_intel", lambda game: {str(w.target.id)})
+    monkeypatch.setattr(
+        service, "_missile_intel", lambda game, side: {str(w.target.id)}
+    )
     app = FastAPI()
     app.include_router(router)
     with TestClient(app) as client, ThreadPoolExecutor(max_workers=1) as worker:
@@ -126,7 +128,7 @@ def test_other_side_sources_and_hidden_targets_are_refused(
         == 400
     )
     assert missile_api("DELETE", f"/{w.target.id}/target").status_code == 400
-    monkeypatch.setattr(service, "_missile_intel", lambda game: set())
+    monkeypatch.setattr(service, "_missile_intel", lambda game, side: set())
     response = missile_api("POST", "/preview", json=body(w))
     assert response.status_code == 400 and "MINK" not in response.text
     assert pickle.dumps(w.game) == before

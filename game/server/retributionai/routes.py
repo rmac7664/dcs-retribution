@@ -30,7 +30,7 @@ router: APIRouter = APIRouter(
     response_model=views.TurnContextView,
     response_model_exclude_none=True,
 )
-def turn_context(side: str = "red") -> views.TurnContextView:
+def turn_context(side: str = "") -> views.TurnContextView:
     return service.turn_context(side)
 
 
@@ -49,7 +49,7 @@ def settings() -> views.SettingsView:
     response_model=list[views.PackageView],
     response_model_exclude_none=True,
 )
-def packages(side: str = "red") -> list[views.PackageView]:
+def packages(side: str = "") -> list[views.PackageView]:
     return service.get_packages(side)
 
 
@@ -59,12 +59,12 @@ def packages(side: str = "red") -> list[views.PackageView]:
     response_model=schemas.ValidateResult,
     response_model_exclude_none=True,
 )
-def validate_plan(side: str = "red") -> schemas.ValidateResult:
+def validate_plan(side: str = "") -> schemas.ValidateResult:
     return service.validate_plan(side)
 
 
 @router.get("/map/image", operation_id="ai_map_image")
-def map_image(side: str = "red", bbox: str | None = None) -> Response:
+def map_image(side: str = "", bbox: str | None = None) -> Response:
     """Rendered PNG strategic map for ``side`` (optional ``bbox`` = s,w,n,e)."""
     return Response(content=service.map_image(side, bbox), media_type="image/png")
 
@@ -76,7 +76,7 @@ def set_flight_tot_offset(body: dict) -> schemas.OpResult:
     flight gets over the target before the strikers arrive.
     """
     return service.set_flight_tot_offset(
-        body.get("side", "red"), body["flight_id"], float(body["minutes"])
+        body.get("side", ""), body["flight_id"], float(body["minutes"])
     )
 
 
@@ -85,7 +85,7 @@ def set_flight_tot_offset(body: dict) -> schemas.OpResult:
     operation_id="ai_my_ground_objects",
     response_model_exclude_none=True,
 )
-def my_ground_objects(side: str = "red") -> list[views.TargetView]:
+def my_ground_objects(side: str = "") -> list[views.TargetView]:
     """YOUR own ground objects, with the ids ``ground/options`` and ``ground/rebuild`` need.
 
     ``turn_context.targets`` is always the ENEMY's, so this is the only place to get the
@@ -99,7 +99,7 @@ def my_ground_objects(side: str = "red") -> list[views.TargetView]:
     operation_id="ai_iads",
     response_model_exclude_none=True,
 )
-def iads(side: str = "red") -> views.IadsView:
+def iads(side: str = "") -> views.IadsView:
     """Enemy IADS graph: each participating site, its role, and the sites feeding it.
 
     Striking a PowerSource or ConnectionNode takes down every node that depends on it
@@ -109,13 +109,13 @@ def iads(side: str = "red") -> views.IadsView:
 
 
 @router.get("/aircraft/pylons", operation_id="ai_aircraft_pylons")
-def aircraft_pylons(squadron_id: str, side: str = "red") -> dict:
+def aircraft_pylons(squadron_id: str, side: str = "") -> dict:
     """Weapons each pylon of a squadron's airframe accepts (campaign-available)."""
     return service.aircraft_pylons(side, squadron_id)
 
 
 @router.get("/aircraft/loadouts", operation_id="ai_aircraft_loadouts")
-def aircraft_loadouts(squadron_id: str, side: str = "red") -> dict:
+def aircraft_loadouts(squadron_id: str, side: str = "") -> dict:
     """Named ready-made loadouts for a squadron's airframe."""
     return service.aircraft_loadouts(side, squadron_id)
 
@@ -127,7 +127,7 @@ def validate_payload(body: schemas.ValidatePayloadRequest) -> dict:
 
 
 @router.get("/waypoints/{flight_id}", operation_id="ai_get_waypoints")
-def get_waypoints(flight_id: str, side: str = "red") -> dict:
+def get_waypoints(flight_id: str, side: str = "") -> dict:
     """A flight's waypoints (idx, type, position, altitude) — read before /waypoints/edit."""
     return service.get_waypoints(side, flight_id)
 
@@ -142,7 +142,7 @@ def edit_waypoint(body: schemas.WaypointEditRequest) -> schemas.OpResult:
 
 
 @router.get("/high_command", operation_id="ai_high_command")
-def high_command(side: str = "red", history: int = 20) -> dict:
+def high_command(side: str = "", history: int = 20) -> dict:
     """Your High Command: the requests it has given you (what each asks, the target id
     to plan against, turns left, why, and the prize), your tickets with the picks each
     asks, the effects and loans running, and the latest history."""
@@ -164,7 +164,7 @@ def spend_ticket(body: schemas.TicketRequest) -> schemas.OpResult:
 
 
 @router.get("/squadrons/{squadron_id}/pilots", operation_id="ai_get_squadron_pilots")
-def squadron_pilots(squadron_id: str, side: str = "red") -> dict:
+def squadron_pilots(squadron_id: str, side: str = "") -> dict:
     """A squadron's roster: each pilot's rank, experience, skill, wounds, and the flight
     he is already crewing. The ones without `assigned_to` are the ones you can task."""
     return service.squadron_pilots(side, squadron_id)
@@ -174,7 +174,7 @@ def squadron_pilots(squadron_id: str, side: str = "red") -> dict:
     "/squadrons/{squadron_id}/pilots/{pilot_name}/record",
     operation_id="ai_get_pilot_record",
 )
-def pilot_record(squadron_id: str, pilot_name: str, side: str = "red") -> dict:
+def pilot_record(squadron_id: str, pilot_name: str, side: str = "") -> dict:
     """Everything the campaign remembers about one pilot: every kill with its turn and
     weapon, what he has survived, how he died and who did it, everything that has moved
     his morale, and what he thinks of the men around him. The roster carries the counts;
@@ -183,7 +183,7 @@ def pilot_record(squadron_id: str, pilot_name: str, side: str = "red") -> dict:
 
 
 @router.get("/flights/{flight_id}/crew", operation_id="ai_get_flight_crew")
-def flight_crew(flight_id: str, side: str = "red") -> dict:
+def flight_crew(flight_id: str, side: str = "") -> dict:
     """Who is in each seat of a flight, and which of the squadron's pilots are free."""
     return service.flight_crew(side, flight_id)
 
@@ -269,7 +269,7 @@ def evaluate_package(body: schemas.EvaluatePackageRequest) -> schemas.EvaluateRe
     response_model=schemas.OpResult,
     response_model_exclude_none=True,
 )
-def clear_packages(side: str = "red") -> schemas.OpResult:
+def clear_packages(side: str = "") -> schemas.OpResult:
     return service.clear_packages(side)
 
 
@@ -290,7 +290,7 @@ def set_package_shared_route(
     response_model=schemas.OpResult,
     response_model_exclude_none=True,
 )
-def delete_package(index: int, side: str = "red") -> schemas.OpResult:
+def delete_package(index: int, side: str = "") -> schemas.OpResult:
     return service.delete_package(side, index)
 
 
@@ -337,7 +337,7 @@ def buy_ground(body: schemas.BuyGroundRequest) -> schemas.OpResult:
 
 
 @router.get("/ground/options/{tgo_id}", operation_id="ai_ground_options")
-def ground_options(tgo_id: str, side: str = "red") -> views.GroundObjectOptionsView:
+def ground_options(tgo_id: str, side: str = "") -> views.GroundObjectOptionsView:
     """What a SAM/EWR/armor/ship/missile/coastal site can be rebuilt into: force-groups,
     layouts, selectable unit types + counts, and the net cost after resale proceeds.
     """
@@ -383,7 +383,7 @@ def relocate_squadron(body: schemas.RelocateSquadronRequest) -> schemas.OpResult
 
 
 @router.get("/workshops", operation_id="ai_workshops")
-def workshops(side: str = "red") -> list[dict]:
+def workshops(side: str = "") -> list[dict]:
     return service.workshops(side)
 
 
@@ -400,7 +400,7 @@ def sell_damaged_aircraft(body: schemas.SellDamagedAircraftRequest) -> schemas.O
 
 
 @router.get("/workshops/relocation-quote", operation_id="ai_relocation_workshop_quote")
-def relocation_workshop_quote(side: str = "red", squadron_id: str = "") -> dict:
+def relocation_workshop_quote(side: str = "", squadron_id: str = "") -> dict:
     return service.relocation_workshop_quote(side, squadron_id)
 
 
@@ -438,12 +438,12 @@ def _movement_response(action):
 
 
 @router.get("/missiles", operation_id="ai_missile_launchers")
-def missile_launchers(side: str = "red") -> list[dict]:
+def missile_launchers(side: str = "") -> list[dict]:
     return _movement_response(lambda: service.missile_launchers(side))
 
 
 @router.get("/missiles/{source_id}", operation_id="ai_missile_options")
-def missile_options(source_id: str, side: str = "red") -> dict:
+def missile_options(source_id: str, side: str = "") -> dict:
     return _movement_response(lambda: service.missile_options(side, source_id))
 
 
@@ -458,13 +458,13 @@ def assign_missile_target(body: schemas.MissileTargetRequest) -> dict:
 
 
 @router.delete("/missiles/{source_id}/target", operation_id="ai_clear_missile_target")
-def clear_missile_target(source_id: str, side: str = "red") -> dict:
+def clear_missile_target(source_id: str, side: str = "") -> dict:
     return _movement_response(lambda: service.clear_missile_target(side, source_id))
 
 
 @router.get("/ground/movement/options", operation_id="ai_ground_movement_options")
 def ground_movement_options(
-    source_id: str, source_kind: str = "armor", side: str = "red"
+    source_id: str, source_kind: str = "armor", side: str = ""
 ) -> dict:
     return _movement_response(
         lambda: service.ground_movement_options(side, source_id, source_kind)
@@ -482,7 +482,7 @@ def dispatch_ground_movement(body: schemas.GroundMovementDispatchRequest) -> dic
 
 
 @router.get("/ground/movement", operation_id="ai_ground_movements")
-def ground_movements(side: str = "red") -> list[dict]:
+def ground_movements(side: str = "") -> list[dict]:
     return _movement_response(lambda: service.ground_movements(side))
 
 

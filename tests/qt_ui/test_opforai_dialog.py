@@ -49,9 +49,11 @@ def test_live_status_cancel_and_connections(app: Any, monkeypatch: Any) -> None:
     session = _AiSession()
     monkeypatch.setattr(opforai, "AI_SESSION", session)
     monkeypatch.setattr(
-        service, "connect_url", lambda: "http://localhost/start?token=test"
+        service, "connect_url", lambda side="red": "http://localhost/start?token=test"
     )
-    monkeypatch.setattr(service, "mcp_url", lambda: "http://localhost/mcp?token=test")
+    monkeypatch.setattr(
+        service, "mcp_url", lambda side="red": "http://localhost/mcp?token=test"
+    )
     dialog = opforai.OpforAiDialog()
     assert not dialog.cancel.isEnabled()
     assert all(field.echoMode() == QLineEdit.EchoMode.Normal for field in dialog.fields)
@@ -90,3 +92,40 @@ def test_unavailable_connections_disable_copy(app: Any, monkeypatch: Any) -> Non
     assert all(not button.isEnabled() for button in dialog.copy_buttons)
     assert all(not field.text() for field in dialog.fields)
     dialog.close()
+
+
+def test_both_commanders_get_their_own_links(app: Any, monkeypatch: Any) -> None:
+    from types import SimpleNamespace
+
+    from game.agent import service
+
+    settings = SimpleNamespace(opfor_ai_enabled=True, blufor_ai_enabled=True)
+    monkeypatch.setattr(opforai, "_settings", lambda: settings)
+    monkeypatch.setattr(
+        service, "connect_url", lambda side="red": f"http://localhost/start?{side}"
+    )
+    monkeypatch.setattr(
+        service, "mcp_url", lambda side="red": f"http://localhost/mcp?{side}"
+    )
+    dialog = opforai.OpforAiDialog()
+    assert [field.text() for field in dialog.fields] == [
+        "http://localhost/start?red",
+        "http://localhost/mcp?red",
+        "http://localhost/start?blue",
+        "http://localhost/mcp?blue",
+    ]
+    assert dialog.windowTitle() == "AI Commanders"
+    dialog.close()
+
+
+def test_the_button_is_named_after_the_sides_an_ai_commands() -> None:
+    from types import SimpleNamespace
+
+    def name(red: bool, blue: bool) -> str:
+        return opforai.commander_name(
+            SimpleNamespace(opfor_ai_enabled=red, blufor_ai_enabled=blue)
+        )
+
+    assert name(True, False) == "OPFOR AI"
+    assert name(False, True) == "BLUFOR AI"
+    assert name(True, True) == "AI commanders"

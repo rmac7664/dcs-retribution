@@ -150,7 +150,8 @@ def test_rebuild_request_validates() -> None:
         layout="Default",
         groups=[{"group_name": "Battery", "unit_type": "S-300", "count": 4}],
     )
-    assert req.side == "red"
+    # Blank: the service fills in the side the caller's token commands.
+    assert req.side == ""
     assert req.groups[0].count == 4
     assert req.groups[0].enabled is True
 
