@@ -75,6 +75,7 @@
   "carrier_names": [],
   "missiles": [
     "SSM SS-1C Scud-B"
-  ]
+  ],
+  "has_jtac": false
 }
 

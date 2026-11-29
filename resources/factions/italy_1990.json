@@ -59,5 +59,7 @@
   "helicopter_carrier_names": [
     "Giuseppe Garibaldi",
     "Cavour"
-  ]
+  ],
+  "has_jtac": true,
+  "jtac_unit": "MQ-9 Reaper"
 }

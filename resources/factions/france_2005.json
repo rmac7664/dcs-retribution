@@ -82,5 +82,7 @@
     "L9013 Mistral",
     "L9014 Tonerre",
     "L9015 Dixmude"
-  ]
+  ],
+  "has_jtac": true,
+  "jtac_unit": "MQ-9 Reaper"
 }

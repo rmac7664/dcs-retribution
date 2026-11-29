@@ -34,5 +34,7 @@
     "GPS Jamming Site (Blue)"
   ],
   "naval_units": [],
-  "missiles": []
+  "missiles": [],
+  "has_jtac": true,
+  "jtac_unit": "MQ-9 Reaper"
 }

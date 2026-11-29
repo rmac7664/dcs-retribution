@@ -65,5 +65,7 @@
   "carrier_names": [],
   "helicopter_carrier_names": [],
   "cruiser": [],
-  "requirements": {}
+  "requirements": {},
+  "has_jtac": true,
+  "jtac_unit": "WingLoong-I"
 }

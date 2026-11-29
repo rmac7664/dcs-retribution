@@ -45,6 +45,10 @@ from qt_ui.widgets.clientslots import MaxPlayerCount
 from qt_ui.widgets.QMissionProgressPanel import MissionProgressPanel
 from qt_ui.widgets.simspeedcontrols import SimSpeedControls
 from game.income import Income
+from game.missiongenerator.realisticcascampaign import (
+    RealisticCASConfigurationError,
+    validate_compatibility,
+)
 from game.plugins.manager import LuaPluginManager
 from game.theater import Player
 from qt_ui.dialogs import open_once
@@ -624,6 +628,11 @@ class QTopPanel(QFrame):
             return
 
         LuaPluginManager.load_settings(self.game.settings)
+        try:
+            validate_compatibility(LuaPluginManager.plugins())
+        except RealisticCASConfigurationError as ex:
+            QMessageBox.warning(self, "Incompatible mission plugins", str(ex))
+            return
 
         # Fill an unplanned AI air turn for each side an LLM commands, but preserve
         # ground orders and any deliberately empty air plan recorded by the external

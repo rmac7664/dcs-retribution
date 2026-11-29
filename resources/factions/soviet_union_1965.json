@@ -69,6 +69,7 @@
   "helicopter_carrier_names": [],
   "requirements": {},
   "carrier_names": [],
+  "has_jtac": false,
   "doctrine": "coldwar"
 }
 

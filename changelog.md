@@ -1,6 +1,7 @@
 ﻿# Escalation v1.0.0
 
 ## Features/Improvements
+<<<<<<< HEAD
 * **[AI Commander]** Optional BLUFOR AI: an external LLM plans blue's whole air tasking, including player flights (`player_seats`), and manages blue's budget through its own connection link; each side's link only ever reads and commands that side.
 * **[Flight Plans]** Per-flight attack profiles for strike, BAI, OCA/Runway, OCA/Aircraft and DEAD (anti-ship flights fly the route low only): low-level sled, pop-up dive and loft (player flights; AI flights fly the sled), with a pull-up or pop-up point for every target set. Low legs are flown above the ground at a height raised for rough terrain, and release altitudes are set from the target's ground elevation.
 * **[Performance]** Optional limit on AI aircraft per side: after planning, the lowest-priority packages are cut until each side is under its limit, and the OPFOR AI commander is held to red's limit.
@@ -16,6 +17,8 @@
 * **[Plugins]** Remove Moose Soundhandler and its sound files.
 * **[Mission Generator]** Integrate GPS Jamming, Mission Log, Ground Movement and IMAC. Remove Carsten’s Arty Spotter.
 * **[Mission Generation]** Retire automatic frontline JTAC drones and CTLD-deployed JTACs.
+=======
+>>>>>>> parent of cd06a69c1 (Retire legacy frontline and CTLD JTACs (#749))
 * **[UI]** Name GPS waypoints when saving them from the map or Location dialog.
 * **[UI]** Suggest the campaign name and current date when saving a new campaign for the first time (adapted from RetLab #1387).
 * **[Flight Plans]** Place attack Escort and SEAD Escort holds at ingress instead of near the target, preserving patrol and transport protection.

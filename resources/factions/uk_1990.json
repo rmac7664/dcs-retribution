@@ -73,5 +73,7 @@
     "HMS Invincible",
     "HMS Illustrious",
     "HMS Ark Royal"
-  ]
+  ],
+  "has_jtac": true,
+  "jtac_unit": "MQ-9 Reaper"
 }
