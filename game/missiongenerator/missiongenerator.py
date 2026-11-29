@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
 
 import dcs.lua
+from dcs.action import Coalition as DcsCoalition
 from dcs import Mission, Point
 from dcs.coalition import Coalition
 from dcs.countries import country_dict
@@ -15,6 +16,7 @@ from dcs.terrain import Airport
 from dcs.unit import Static
 from dcs.unitgroup import Group
 
+from game.ato.prerequisites import validate as validate_prerequisites
 from game.atcdata import AtcData
 from game.dcs.beacons import Beacons
 from game.dcs.helpers import unit_type_from_name
@@ -47,6 +49,7 @@ from .rebelliongenerator import RebellionGenerator
 from .replenishmentshipgenerator import ReplenishmentShipGenerator
 from .motorpoolpopulator import MotorpoolPopulator
 from .tgogenerator import TgoGenerator
+from .prerequisites import generate_events as generate_prerequisite_events
 from .triggergenerator import TriggerGenerator
 from .visualsgenerator import VisualsGenerator
 from ..radio.TacanContainer import TacanContainer
@@ -112,6 +115,8 @@ class MissionGenerator:
                 "Mission has already begun generating. To reset, create a new "
                 "MissionSimulation."
             )
+        for coalition in self.game.coalitions:
+            validate_prerequisites(coalition.ato.packages)
         self.generation_started = True
 
         self.setup_mission_coalitions()
@@ -148,12 +153,17 @@ class MissionGenerator:
 
         self.generate_destroyed_units()
 
-        # Generate ground conflicts first so the JTACs get the first laser code (1688)
-        # rather than the first player flight with a TGP.
         self.generate_ground_conflicts()
         # Loadouts are fitted to base stock as the aircraft are generated.
         self.mission_data.warehouse_plan = MissionWarehousePlan.create(self.game)
         self.generate_air_units(tgo_generator)
+        for coalition in self.game.coalitions:
+            generate_prerequisite_events(
+                self.mission,
+                coalition.ato.packages,
+                DcsCoalition.Blue if coalition.player.is_blue else DcsCoalition.Red,
+                self.game.settings.imac_reports,
+            )
 
         RebellionGenerator(self.mission, self.game).generate()
         TriggerGenerator(self.mission, self.game).generate()
@@ -315,7 +325,7 @@ class MissionGenerator:
                 # beacon list.
 
     def generate_ground_conflicts(self) -> None:
-        """Generate FLOTs and JTACs for each active front line."""
+        """Generate FLOTs for each active front line."""
         # Re-planned here rather than reused from the start of the turn: anything the
         # player did since -- a transfer, most of all -- has already changed what each
         # base owns, and the mission must deploy what is actually there.
@@ -340,7 +350,6 @@ class MissionGenerator:
                 player_cp.stances[enemy_cp.id],
                 enemy_cp.stances[player_cp.id],
                 self.unit_map,
-                self.radio_registry,
                 self.mission_data,
             )
             ground_conflict_gen.generate()
@@ -459,10 +468,6 @@ class MissionGenerator:
             for aewc in mission_data.awacs:
                 if aewc.blue.is_blue:
                     gen.add_awacs(aewc)
-
-            for jtac in mission_data.jtacs:
-                if jtac.blue.is_blue:
-                    gen.add_jtac(jtac)
 
             for flight in mission_data.flights:
                 gen.add_flight(flight)

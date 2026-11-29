@@ -25,6 +25,7 @@ from game.server import EventStream
 from game.sim import GameUpdateEvents
 from game.squadrons import Squadron
 from game.squadrons.morale import emoji_for
+from game.squadrons.pilotnameformat import format_pilot_name
 from game.theater import ConflictTheater, Player
 from qt_ui.widgets.squadrondelegate import SquadronDelegate
 from qt_ui.widgets.squadronpanel import (
@@ -124,14 +125,14 @@ class AircraftInventoryData:
         num_units = flight.count
         flight_type = flight.flight_type.value
         target = flight.package.target.name
+        squadron = flight.squadron
         for idx in range(0, num_units):
             pilot = flight.roster.pilot_at(idx)
             if pilot is None:
                 pilot_name = "Unassigned"
                 player = ""
             else:
-                pilot_name = pilot.name
-                squadron = flight.squadron
+                pilot_name = format_pilot_name(pilot.name, squadron.settings)
                 if squadron.morale_in_play and pilot.has_morale:
                     pilot_name += f"  {emoji_for(pilot.morale, squadron.settings)}"
                 player = "Player" if pilot.player else "AI"

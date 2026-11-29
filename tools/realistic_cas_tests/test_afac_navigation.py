@@ -61,6 +61,133 @@ class AfacNavigationTests(unittest.TestCase):
         end
         """)
 
+    def test_area_first_lap_discovers_and_second_lap_can_mark(self):
+        for orbit_enabled in (False, True):
+            with self.subTest(orbit=orbit_enabled):
+                self.setUp()
+                self.rt.globals().orbitEnabled = orbit_enabled
+                self.rt.execute("""
+                config.airDefenseThreats={}
+                config.afacMarking.orbitMarkedTarget=orbitEnabled
+                observer.point.x=-2000
+                begin(true);advance(25)
+                assert(#afac_discoveries==1 and not red.hidden)
+                assert(#made==0 and #smokes==0 and #assigned==0)
+                observer.point.x=2000;advance(10)
+                assert(#made==0 and #smokes==0 and #assigned==0)
+                observer.point.x=-2000;advance(5)
+                assert(#made==1 and #smokes==1 and #afac_marks==1)
+                assert(#assigned==(orbitEnabled and 1 or 0))
+                """)
+
+    def test_mark_orbit_keeps_the_spot_and_resumes_search_on_completion(self):
+        for ending, reason in (
+            ("expiry", "mark complete"),
+            ("destroyed", "target destroyed"),
+        ):
+            with self.subTest(ending=ending):
+                self.setUp()
+                self.rt.globals().ending = ending
+                self.rt.globals().reason = reason
+                self.rt.execute("""
+                observer.point.x=0
+                config.airDefenseThreats={}
+                config.observers[1].afac.stationSeconds=1200
+                config.afacMarking.orbitMarkedTarget=true
+                config.afacMarking.markSeconds=600
+                begin();advance(25)
+                assert(#assigned==1 and orbit(assigned[1]).params.point.x==target.point.x)
+                local entry=assigned[1].params.route.points[2]
+                assert(entry.x>observer.point.x and entry.x<target.point.x)
+                local state=marker.coordinator:get('observer')
+                assert(state.state=='mark' and state.markEnds>600 and #made==1)
+                local updates=made[1].updates
+                target.point.x=5200;advance(10)
+                assert(#assigned==1 and #made==1 and not made[1].dead)
+                assert(made[1].point.x==5200 and made[1].updates>updates)
+                if ending=='expiry' then
+                  advance(state.markEnds-now-2)
+                  assert(not made[1].dead)
+                else
+                  target.life=0
+                end
+                advance(4)
+                assert(marker.coordinator:get('observer').reason==reason)
+                assert(made[1].dead and #assigned==2)
+                assert(jump(assigned[2])==config.observers[1].afac.navigation.searchWaypoint)
+                """)
+
+    def test_mark_orbit_leaves_native_route_in_place_when_unavailable(self):
+        for scenario in ("disabled", "player", "obstructed"):
+            with self.subTest(scenario=scenario):
+                self.setUp()
+                self.rt.globals().scenario = scenario
+                self.rt.execute("""
+                observer.point.x=0
+                config.airDefenseThreats={}
+                config.afacMarking.orbitMarkedTarget=scenario~='disabled'
+                if scenario=='player' then
+                  observer.player='Pilot';config.observers[1].allowPlayer=true
+                elseif scenario=='obstructed' then
+                  land.isVisible=function(a)return a.x==observer.point.x end
+                end
+                begin();advance(25)
+                assert(marker.coordinator:get('observer').state=='mark')
+                assert(#assigned==0 and #made==1 and not made[1].dead)
+                """)
+
+    def test_mark_orbit_yields_to_bingo_or_lost_observation(self):
+        for scenario in ("bingo", "los"):
+            with self.subTest(scenario=scenario):
+                self.setUp()
+                self.rt.globals().scenario = scenario
+                self.rt.execute("""
+                observer.point.x=0
+                config.airDefenseThreats={}
+                config.afacMarking.orbitMarkedTarget=true
+                begin();advance(25)
+                assert(#assigned==1 and #made==1 and not made[1].dead)
+                if scenario=='bingo' then observer.fuel=.1
+                else land.isVisible=function()return false end end
+                advance(4)
+                assert(made[1].dead and #assigned==2)
+                local n=config.observers[1].afac.navigation
+                assert(jump(assigned[2])==(scenario=='bingo' and n.exitWaypoint or n.searchWaypoint))
+                """)
+
+    def test_mark_orbit_ends_when_a_sam_threatens_its_path(self):
+        for scenario in ("discovered", "moved"):
+            with self.subTest(scenario=scenario):
+                self.setUp()
+                self.rt.globals().scenario = scenario
+                self.rt.execute("""
+                assert(fog:stop())
+                local sam=group('sam-group',3)
+                fog=start({'red','sam-group'})
+                local gun=unit('sam',sam,'test-sam',scenario=='moved' and 15000 or 5000,0)
+                gun.point.z=3000
+                config.airDefenseThreats={{name='sam',groupName='sam-group',coalition=1,
+                  typeName='test-sam',radius=1500,ceiling=4000,known=scenario=='moved'}}
+                config.afacMarking.orbitMarkedTarget=true
+                observer.point.x=0
+                begin();advance(25)
+                assert(#assigned==1 and #made==1 and not made[1].dead)
+                local entry=assigned[1].params.route.points[2]
+                assert(loadstring(entry.task.params.tasks[1].params.action.params.command))()
+                if scenario=='discovered' then
+                  assert(fog:observe('sam-group',2,gun.point,'test intelligence'))
+                else
+                  gun.point.x=5000
+                end
+                advance(1)
+                assert(detector.afacNavigation:clear('blue',observer.point))
+                assert(#assigned==2 and made[1].dead)
+                local state=marker.coordinator:get('observer')
+                assert(state.state=='search' and state.reason=='air-defence threat to marking orbit')
+                advance(5)
+                assert(#made==1)
+                """)
+
     def test_hidden_threats_are_not_read_and_do_not_change_routes(self):
         self.rt.execute("""
         beginNavigation();tick()
@@ -90,6 +217,70 @@ class AfacNavigationTests(unittest.TestCase):
         for i=1,15 do tick()end
         assert(#assigned==0 and not RealisticCAS.afacAbort.blue)
         """)
+
+    def test_below_cloud_patrol_preserves_coverage_and_recovery(self) -> None:
+        for scenario in ("clear", "local", "broad", "terrain", "thin", "area", "new"):
+            with self.subTest(scenario=scenario):
+                self.setUp()
+                self.rt.globals().scenario = scenario
+                self.rt.execute("""
+                local n=config.observers[1].afac.navigation
+                n.altitude=6000
+                observer.point={x=-12000,y=6000,z=0}
+                if scenario~='area' then
+                  n.searchPath={{x=-10000,z=4000},{x=10000,z=4000},
+                    {x=10000,z=-4000},{x=-10000,z=-4000}}
+                  n.exitWaypoint=8
+                  for _=1,4 do table.insert(n.route,3,n.route[2])end
+                end
+                config.afacAvoidance.clouds={base=3000,top=4500,
+                  visualTransmission=scenario=='thin' and .8 or .05}
+                if scenario=='local' or scenario=='broad' then
+                  local t=config.airDefenseThreats[1]
+                  t.radius=scenario=='local' and 1500 or 25000
+                  known()
+                elseif scenario=='new' then
+                  config.airDefenseThreats[1].radius=12000
+                elseif scenario=='terrain' then
+                  land.getHeight=function()return 2900 end
+                end
+                beginNavigation();tick()
+                assert(not RealisticCAS.afacAbort.blue and not RealisticCAS.afacReturn.blue)
+                if scenario=='broad' or scenario=='terrain' or scenario=='thin' then
+                  assert(#assigned==0)
+                  return
+                end
+                assert(#assigned==1 and RealisticCAS.afacStations.blue==0)
+                local points=assigned[1].params.route.points
+                local count=n.searchPath and #n.searchPath or #n.points
+                for i=2,count+1 do
+                  assert(points[i].alt==2850 and points[i].alt_type=='BARO')
+                  if scenario=='local' then assert(math.abs(points[i].y)>4000)end
+                end
+                assert(points[#points].type=='Land' and points[#points].airdromeId==12)
+                for i=2,count+1 do
+                  local task=points[i].task.params.tasks[1]
+                  assert(loadstring(task.params.action.params.command))()
+                end
+                local search=RealisticCAS.AFACSearch
+                assert(not search.lapComplete('blue'))
+                assert(loadstring(points[2].task.params.tasks[1].params.action.params.command))()
+                assert(search.lapComplete('blue'))
+                assert(switches[1].params.fromWaypointIndex==count+1)
+                assert(switches[1].params.goToWaypointIndex==2)
+                for _=1,6 do tick()end
+                assert(#assigned==1)
+                if scenario=='new' then
+                  observer.point.x=-18000;observer.point.y=2850
+                  known();tick()
+                  assert(#assigned==2 and orbit(assigned[2]).params.altitude==6000)
+                  assert(not RealisticCAS.afacReturn.blue)
+                  return
+                end
+                observer.fuel=.1;tick()
+                assert(RealisticCAS.afacReturn.blue=='BINGO fuel')
+                assert(assigned[#assigned].params.route.points[#points].airdromeId==12)
+                """)
 
     def test_missing_tracking_radar_does_not_block_with_a_live_search_radar(self):
         self.rt.execute("""

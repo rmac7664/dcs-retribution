@@ -37,7 +37,7 @@ if TYPE_CHECKING:
 T = TypeVar("T")
 
 #: What a side that lost nothing looks like, for a report saved before a field existed.
-_NOTHING_LOST = SideLossCounts(0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+_NOTHING_LOST = SideLossCounts(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
 
 #: name, how many, and a note when there is something to say about the count.
 LossRow = tuple[str, int, str]

@@ -20,6 +20,7 @@ from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter
 from PySide6.QtWidgets import QStyle, QStyledItemDelegate, QStyleOptionViewItem
 
 from game.ato.flight import Flight
+from game.ato.prerequisites import depends_on_text, package_dependencies, required_by
 from game.ato.package import Package
 from qt_ui.models import AtoModel, PackageModel
 from qt_ui.widgets.squadrondelegate import (
@@ -42,7 +43,6 @@ SEPARATOR_Y = 55
 
 #: A flight row carries a third line of times, so it is taller than a package row.
 FLIGHT_ROW_HEIGHT = 74
-FLIGHT_SEPARATOR_Y = 73
 
 CHIP_X = 14
 CHIP_Y = 9
@@ -175,6 +175,17 @@ class PackageRowDelegate(AtoRowDelegate):
     def package(index: QModelIndex) -> Package:
         return index.data(AtoModel.PackageRole)
 
+    def sizeHint(self, option: QStyleOptionViewItem, index: QModelIndex) -> QSize:
+        package = self.package(index)
+        return QSize(
+            0,
+            (
+                FLIGHT_ROW_HEIGHT
+                if package and package.prerequisite_flights
+                else ROW_HEIGHT
+            ),
+        )
+
     @staticmethod
     def note_for(package: Package) -> Optional[str]:
         """Anything you would rather not find out at take-off."""
@@ -197,7 +208,10 @@ class PackageRowDelegate(AtoRowDelegate):
 
         with _painting(painter, option):
             width = option.rect.width()
-            self._paint_background(painter, width, selected, hovered)
+            height = option.rect.height()
+            self._paint_background(
+                painter, width, selected, hovered, height, height - 1
+            )
 
             note = self.note_for(package)
             taken = self._paint_warning(painter, width, note) + 10 if note else 0
@@ -228,7 +242,11 @@ class PackageRowDelegate(AtoRowDelegate):
 
             painter.setFont(_font(12, mono=True))
             painter.setPen(TEXT_SECONDARY)
-            time = f"{package.time_over_target:%H:%M:%S}"
+            time = (
+                "—"
+                if package.time_over_target == datetime.min
+                else f"{package.time_over_target:%H:%M:%S}"
+            )
             painter.drawText(after_label, LINE_2, time)
             after_time = (
                 after_label + painter.fontMetrics().horizontalAdvance(time) + 12
@@ -247,6 +265,12 @@ class PackageRowDelegate(AtoRowDelegate):
                 _right_text(
                     painter, width, LINE_2, f"{clients} player slots", TEXT_LABEL
                 )
+            if text := package_dependencies(package):
+                painter.setFont(_font(11))
+                painter.setPen(TEXT_SECONDARY)
+                painter.drawText(
+                    CHIP_X, LINE_3, self._elided(painter, text, width - CHIP_X - MARGIN)
+                )
 
 
 class FlightRowDelegate(AtoRowDelegate):
@@ -257,7 +281,10 @@ class FlightRowDelegate(AtoRowDelegate):
     """
 
     def sizeHint(self, option: QStyleOptionViewItem, index: QModelIndex) -> QSize:
-        return QSize(0, FLIGHT_ROW_HEIGHT)
+        flight = self.flight(index)
+        return QSize(
+            0, FLIGHT_ROW_HEIGHT + (20 if flight and required_by(flight) else 0)
+        )
 
     @staticmethod
     def _paint_player_chip(
@@ -279,6 +306,10 @@ class FlightRowDelegate(AtoRowDelegate):
         self, painter: QPainter, option: QStyleOptionViewItem, index: QModelIndex
     ) -> None:
         flight = self.flight(index)
+        if flight is None:
+            # A prerequisite can outlive its flight in a saved ATO.
+            super().paint(painter, option, index)
+            return
         selected = bool(option.state & QStyle.StateFlag.State_Selected)
         hovered = bool(option.state & QStyle.StateFlag.State_MouseOver)
 
@@ -289,8 +320,8 @@ class FlightRowDelegate(AtoRowDelegate):
                 width,
                 selected,
                 hovered,
-                height=FLIGHT_ROW_HEIGHT,
-                separator_y=FLIGHT_SEPARATOR_Y,
+                height=option.rect.height(),
+                separator_y=option.rect.height() - 1,
             )
 
             # The task sits at the right of the aircraft name.
@@ -353,6 +384,14 @@ class FlightRowDelegate(AtoRowDelegate):
                 )
 
             self._paint_times(painter, flight, width)
+            if text := depends_on_text(flight):
+                painter.setFont(_font(11))
+                painter.setPen(TEXT_SECONDARY)
+                painter.drawText(
+                    CHIP_X,
+                    LINE_3 + 19,
+                    self._elided(painter, text, width - CHIP_X - MARGIN),
+                )
 
     @staticmethod
     def _paint_times(painter: QPainter, flight: Flight, width: int) -> None:

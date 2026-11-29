@@ -1,23 +1,16 @@
 [
     "base",
     "ctld",
-    "arty",
     "bigeye",
     "dismounts",
     "lotatc",
     "skynetiads",
     "splashdamage3",
     "airboss",
-    "MooseSoundhandler",
-    "MooseAutolase",
     "MooseMarkerOps",
     "ai_reaction",
     "cruisemissiles",
     "navalmagazines",
-    "gpsjamming",
-    "missionlog",
     "realisticcas",
-    "groundmovement",
-    "imac",
     "deckclear"
 ]

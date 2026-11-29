@@ -254,8 +254,6 @@ class Game:
             self._dedup_destroyed_units()
         if not hasattr(self, "laser_code_registry"):
             self.laser_code_registry = LaserCodeRegistry()
-            for front_line in self.theater.conflicts():
-                front_line.laser_code = self.laser_code_registry.alloc_laser_code()
         if not hasattr(self, "stored_context"):
             self.stored_context = {}
         if not hasattr(self, "opfor_ai_orders_turn"):
@@ -274,6 +272,11 @@ class Game:
             self.high_command = HighCommand()
         if not hasattr(self, "opfor_high_command"):
             self.opfor_high_command = HighCommand(side=Player.RED)
+        tier_count = getattr(
+            state.get("settings"), "high_command_orders", Settings.high_command_orders
+        )
+        for command in (self.high_command, self.opfor_high_command):
+            command.migrate_squadron_turns(tier_count)
         if not hasattr(self, "cruise_missile_magazines"):
             self.cruise_missile_magazines = {}
         if not hasattr(self, "naval_magazines"):
@@ -283,8 +286,27 @@ class Game:
             self.opfor_ai_token = secrets.token_urlsafe()
         if not getattr(self, "blufor_ai_token", None):
             self.blufor_ai_token = secrets.token_urlsafe()
+        self._retire_frontline_laser_codes()
         # Regenerate any state that was not persisted.
         self.on_load()
+
+    def _retire_frontline_laser_codes(self) -> None:
+        """Release codes reserved for automatic JTACs in older saves."""
+        retired = set()
+        for front in self.theater.conflicts():
+            code = vars(front).pop("laser_code", None)
+            if code is not None:
+                retired.add(code)
+        if not retired:
+            return
+        for package in itertools.chain(self.blue.ato.packages, self.red.ato.packages):
+            for flight in package.flights:
+                for member in flight.iter_members():
+                    if member.weapon_laser_code in retired:
+                        member.weapon_laser_code = None
+        for code in retired:
+            if code.code in self.laser_code_registry.allocated_codes:
+                self.laser_code_registry.release_code(code)
 
     def record_debrief(self, debriefing: Any) -> None:
         """Capture a concise per-turn loss summary (counts + who-killed-what) for the
@@ -724,7 +746,7 @@ class Game:
             self.theater.iads_network.initialize_network(self.theater.ground_objects)
 
         for control_point in self.theater.controlpoints:
-            control_point.initialize_turn_0(self.laser_code_registry)
+            control_point.initialize_turn_0()
             for tgo in control_point.connected_objectives:
                 self.db.tgos.add(tgo.id, tgo)
 

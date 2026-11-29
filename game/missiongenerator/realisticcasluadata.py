@@ -75,11 +75,12 @@ PROBABILITY_DEFAULTS = {
 }
 
 
-def afac_marking_config(options: Mapping[str, Any]) -> dict[str, int]:
+def afac_marking_config(options: Mapping[str, Any]) -> dict[str, bool | int]:
     """Reject invalid saved options before starting any mission-side effects."""
     result = {}
     for key, default, low, high in (
         ("afacMarkMinutes", 5, 1, 60),
+        ("afacMarkOrbitMinutes", 10, 1, 60),
         ("afacMessageSeconds", 15, 1, 300),
         ("afacLaserCode", 1688, 1511, 1788),
         ("afacCoordinateFormat", 0, 0, 2),
@@ -91,8 +92,13 @@ def afac_marking_config(options: Mapping[str, Any]) -> dict[str, int]:
     code = str(result["afacLaserCode"])
     if any(digit not in "12345678" for digit in code) or code[1] not in "567":
         raise ValueError("Realistic CAS: invalid AFAC laser code")
+    orbit = options.get("afacOrbitMarkedTarget", True)
+    if type(orbit) is not bool:
+        raise ValueError("Realistic CAS: afacOrbitMarkedTarget must be a boolean")
+    minutes_key = "afacMarkOrbitMinutes" if orbit else "afacMarkMinutes"
     return {
-        "markSeconds": result["afacMarkMinutes"] * 60,
+        "orbitMarkedTarget": orbit,
+        "markSeconds": result[minutes_key] * 60,
         "messageSeconds": result["afacMessageSeconds"],
         "laserCode": result["afacLaserCode"],
         "coordinateFormat": result["afacCoordinateFormat"],
@@ -332,12 +338,6 @@ def collect_registry(
                     ),
                     "equipment": profile.equipment(),
                 }
-    for jtac in mission_data.jtacs:
-        previous = roles.get(jtac.unit_name)
-        if previous is not None and previous != "JTAC":
-            raise ValueError(f"Conflicting JTAC/flight role: {jtac.unit_name}")
-        roles[jtac.unit_name] = "JTAC"
-
     excluded = set(excluded_groups)
     group_names: set[str] = set()
     unit_names: set[str] = set()
@@ -517,7 +517,7 @@ def collect_registry(
                                 )
                             if unit.name not in roles:
                                 result["warnings"].append(
-                                    f"No FlightData/JTAC role; observer omitted: {unit.name}"
+                                    f"No FlightData role; observer omitted: {unit.name}"
                                 )
                                 continue
                             observer["role"] = roles[unit.name]
@@ -580,9 +580,7 @@ def collect_registry(
                                 observer["allowPlayer"] = False
                         result["observers"].append(observer)
     for name in sorted(roles.keys() - present_air):
-        result["warnings"].append(
-            f"FlightData/JTAC absent from generated mission: {name}"
-        )
+        result["warnings"].append(f"FlightData absent from generated mission: {name}")
     for field in (
         "groups",
         "targets",

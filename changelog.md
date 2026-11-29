@@ -8,6 +8,15 @@
 * **[UI]** Flight rows in the ATO list and the flight window header show the start-up time alongside departure, ingress and landing.
 * **[Planning]** Desired weapon effects: enemy ground objects list the weapons needed to destroy them, the additional targets window compares what the strike flights carry with what the targets need, and the strike kneeboard page gains a DWE column. Figures come from `resources/weaponeering.yaml` and can be edited there.
 * **[Flight Plans]** Optional additional targets for strike packages: strike flights attack each target in order before returning, sharing their weapons between them, with escorts staying on. Set from "Additional targets" in the package window.
+* **[High Command]** Squadron tickets grant six aircraft or two bombers for one to three turns by request priority.
+* **[Realistic CAS]** JTACs complete a search lap before marking targets.
+* **[Realistic CAS]** AI JTACs orbit marked targets for a configurable time or until destroyed.
+* **[IMAC]** Make routine debug messages opt-in by category.
+* **[Pilots]** Add an opt-in setting to show pilot names in the Latin alphabet in Escalation and DCS.
+* **[Plugins]** Remove Moose Soundhandler and its sound files.
+* **[Mission Generator]** Integrate GPS Jamming, Mission Log, Ground Movement and IMAC. Remove Carsten’s Arty Spotter.
+* **[Mission Generation]** Retire automatic frontline JTAC drones and CTLD-deployed JTACs.
+* **[UI]** Name GPS waypoints when saving them from the map or Location dialog.
 * **[UI]** Suggest the campaign name and current date when saving a new campaign for the first time (adapted from RetLab #1387).
 * **[Flight Plans]** Place attack Escort and SEAD Escort holds at ingress instead of near the target, preserving patrol and transport protection.
 * **[Intel]** Economy map links with icon hover highlighting and direct base-tab links from Air and Ground forces.
@@ -133,6 +142,13 @@
 * **[Kneeboard]** The strike page lists weapons to destroy each target in a table of its own, so long weapon names no longer run off the page.
 * **[UI]** The ATO timeline no longer raises an error on the next campaign update after it has been closed and reopened, and packages that have already started can no longer be dragged.
 * **[Radios]** A malformed DCS-ATC frequencies file no longer stops mission generation.
+* **[IMAC]** Ignore parked and landed aircraft when evaluating air contacts.
+* **[IADS]** Keep separate point-defence rings visible and give LAV-ADs onboard power.
+* **[Flight Plans]** Keep the calm-wind runway preference when headwind is negligible.
+* **[Strike]** Restore carpet bombing for heavy bombers and separate aimpoints for lighter aircraft.
+* **[Air Wing]** Fix a crash when opening the inventory with assigned pilots.
+* **[IMAC]** Let patrols defend their SAM avoidance orbit and log per-flight command loss.
+* **[IADS]** Show live point-defence rings around dark batteries and let Strela sites use their own power.
 * **[Ground Movement]** Let existing armor groups and mobile SAMs leave a nearby terrain exclusion through a bounded off-road exit, retaining terrain and ownership checks for the rest of the route.
 * **[OPFOR AI]** Preserve ground orders and deliberately empty air plans instead of replacing them with the scripted Take Off fallback.
 * **[Campaign]** Remove captured aircraft from squadrons without an evacuation destination and clean up affected saves without paying capture proceeds twice.
@@ -140,6 +156,7 @@
 * **[Flight Plans]** Keep individual altitude profiles on shared routes and add vertical separation between overlapping flights.
 * **[Ground Movement]** Find terrain-safe off-road detours when campaign roads cannot connect, retaining off-road travel budgets and friendly-territory checks.
 * **[Map]** Initialize the map view before vector layers mount and preserve error stacks in the embedded console.
+* **[F10 Map]** Drop the initial position suffix from destroyed objective markers.
 * **[UI]** Exclude sold aircraft from squadron counts, totals and sorting immediately.
 * **[Squadrons]** Allow empty relocations from damaged runways after selling all aircraft, including when reloading a campaign.
 * **[Payload]** Match Shrike seekers independently of date restrictions, preserve manual weapon settings and correct AGM-45/78 head tables (adapted from RetLab #1366).

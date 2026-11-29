@@ -18,8 +18,8 @@ from game.ato.airtaaskingorder import AirTaskingOrder
 from game.ato.flight import Flight
 from game.ato.flighttype import FlightType
 from game.ato.package import Package
+from game.ato.prerequisites import depends_on_text, package_dependencies
 from game.ato.traveltime import TotEstimator
-from game.commander.coordinatedtot import apply_tot_mode
 from game.dcs.beacons import Beacons
 from game.game import Game
 from game.radio.RadioFrequencyContainer import RadioFrequencyContainer
@@ -29,6 +29,7 @@ from game.radio.tacan import TacanChannel
 from game.server import EventStream
 from game.sim.gameupdateevents import GameUpdateEvents
 from game.squadrons.squadron import Pilot, Squadron
+from game.squadrons.pilotnameformat import format_pilot_name
 from game.theater import NavalControlPoint, Player
 from game.theater.missiontarget import MissionTarget
 from game.transfers import PendingTransfers, TransferOrder
@@ -155,6 +156,8 @@ class PackageModel(QAbstractListModel):
             return self.icon_for_flight(flight)
         elif role == PackageModel.FlightRole:
             return flight
+        elif role == Qt.ItemDataRole.ToolTipRole:
+            return depends_on_text(flight) or None
         return None
 
     @staticmethod
@@ -272,7 +275,7 @@ class PackageModel(QAbstractListModel):
         Sliding the whole package keeps the spacing its offsets asked for, which a
         flight left with an unreachable TOT does not.
         """
-        if self.package.auto_asap or self.package.auto_coordinated:
+        if self.package.auto_asap:
             # set_tot_asap already puts the TOT on the earliest reachable time.
             return
         now = self.game_model.sim_controller.current_time_in_sim
@@ -294,9 +297,12 @@ class PackageModel(QAbstractListModel):
                 self.package.set_tot_asap(
                     self.game_model.sim_controller.current_time_in_sim
                 )
-            self.tot_changed.emit()
-            # For some reason this is needed to make the UI update quickly.
-            self.layoutChanged.emit()
+            self.notify_tot_changed()
+
+    def notify_tot_changed(self) -> None:
+        self.tot_changed.emit()
+        # For some reason this is needed to make the UI update quickly.
+        self.layoutChanged.emit()
 
     @property
     def mission_target(self) -> MissionTarget:
@@ -317,13 +323,18 @@ class PackageModel(QAbstractListModel):
             yield flight
 
     def on_sim_update(self, _events: GameUpdateEvents) -> None:
-        self.dataChanged.emit(self.index(0), self.index(self.rowCount()))
+        self.refresh_rows()
+
+    def refresh_rows(self) -> None:
+        if self.rowCount():
+            self.dataChanged.emit(self.index(0), self.index(self.rowCount() - 1))
 
 
 class AtoModel(QAbstractListModel):
     """The model for an AirTaskingOrder."""
 
     PackageRole = Qt.ItemDataRole.UserRole
+    TotRole = Qt.ItemDataRole.UserRole + 1
 
     client_slots_changed = Signal()
     packages_changed = Signal()
@@ -332,8 +343,23 @@ class AtoModel(QAbstractListModel):
         super().__init__()
         self.game_model = game_model
         self.ato = ato
-        self.package_models = DeletableChildModelManager(PackageModel, game_model)
+        self.package_models = DeletableChildModelManager(
+            self._create_package_model, game_model
+        )
         self.game_model.sim_controller.sim_update.connect(self.on_sim_update)
+
+    def _create_package_model(
+        self, package: Package, game_model: GameModel
+    ) -> PackageModel:
+        model = PackageModel(package, game_model)
+        model.tot_changed.connect(self.on_package_timing_changed)
+        return model
+
+    def on_package_timing_changed(self) -> None:
+        self.refresh_rows()
+        for model in self.package_models.models.values():
+            if model.package.prerequisite_flights:
+                model.refresh_rows()
 
     @property
     def game(self) -> Optional[Game]:
@@ -350,6 +376,13 @@ class AtoModel(QAbstractListModel):
             return f"{package.package_description} {package.target.name}"
         elif role == AtoModel.PackageRole:
             return package
+        elif role == AtoModel.TotRole:
+            time = package.time_over_target
+            return (
+                datetime.datetime.max if time == datetime.datetime.min else time
+            ).isoformat()
+        elif role == Qt.ItemDataRole.ToolTipRole:
+            return package_dependencies(package) or None
         return None
 
     def add_package(self, package: Package) -> None:
@@ -442,7 +475,11 @@ class AtoModel(QAbstractListModel):
             yield self.package_models.acquire(package)
 
     def on_sim_update(self, _events: GameUpdateEvents) -> None:
-        self.dataChanged.emit(self.index(0), self.index(self.rowCount()))
+        self.refresh_rows()
+
+    def refresh_rows(self) -> None:
+        if self.rowCount():
+            self.dataChanged.emit(self.index(0), self.index(self.rowCount() - 1))
 
     def release_comms_for_package(self, package: Package):
         self.game_model.release_freq(package.frequency)
@@ -688,14 +725,13 @@ class SquadronModel(QAbstractListModel):
             return pilot
         return None
 
-    @staticmethod
-    def text_for_pilot(pilot: Pilot) -> str:
+    def text_for_pilot(self, pilot: Pilot) -> str:
         """Returns the text that should be displayed for the pilot.
 
         No rank here: the detail line under the name already carries it in full,
         and an abbreviation on top of that is the same fact twice.
         """
-        return pilot.name
+        return format_pilot_name(pilot.name, self.squadron.settings)
 
     @staticmethod
     def icon_for_pilot(_pilot: Pilot) -> Optional[QIcon]:

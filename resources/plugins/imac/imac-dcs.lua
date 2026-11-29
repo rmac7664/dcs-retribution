@@ -35,8 +35,12 @@ do
       budget.count=budget.count+1
       trigger.action.outTextForCoalition(recipient,message,15)
     end
-    function io.debug(side,group,topic,detail,screen)
+    local activeDebugOption={samAvoid='debugSamAvoid',evade='debugEvade'}
+    function io.debug(side,group,topic,detail,screen,orderKind)
       if not opt.debug or not ((side==1 and opt.red) or (side==2 and opt.blue)) then return end
+      if topic=='availability' and opt.debugAvailability~=true then return end
+      if topic=='active' and opt[activeDebugOption[orderKind] or 'debugOrbit']~=true then return end
+      if topic=='order' and orderKind=='evade' and opt.debugEvade~=true then return end
       local now=timer.getTime()
       local key=side..'|'..group..'|'..topic
       local previous=debugLast[key]
@@ -47,7 +51,8 @@ do
       env.info(string.format('IMAC|DEBUG|t=%.1f|side=%d|group=%s|%s|%s',now,side,group,topic,detail))
       -- Routine authority and availability details remain available in dcs.log.
       if topic=='authority' or (topic=='availability' and
-        (detail=='not airborne' or detail=='flight unavailable' or detail=='landing approach')) then return end
+        (detail=='not airborne' or detail=='flight unavailable' or detail=='landing approach' or
+         detail=='no active command authority')) then return end
       if screen==false then return end
       local message='IMAC DEBUG ['..(side==2 and 'BLUE' or 'RED')..'] '..group..': '..topic..' - '..detail
       if topic~='active' then showDebug(side,side,4,now,message) end
@@ -80,6 +85,7 @@ do
         if not g or not g:isExist() or g:getCoalition()~=meta.side then return end
         local result={fuel=1,healthy=true,ammo=false,airborne=true,player=false,members={}}
         local count=0
+        local groundAmmoKnown=true
         for _,u in ipairs(g:getUnits()) do
           if activeUnit(u) then
             count=count+1
@@ -88,9 +94,16 @@ do
             result.healthy=result.healthy and u:getLife()/math.max(1,u:getLife0())>=0.95
             result.fuel=math.min(result.fuel,u:getFuel())
             local hasAmmo=false
-            for _,ammo in ipairs(u:getAmmo() or {}) do
+            local stores=u:getAmmo()
+            if stores==nil then groundAmmoKnown=false end
+            for _,ammo in ipairs(stores or {}) do
               local desc=ammo.desc or {}
               if ammo.count>0 and (desc.missileCategory==1 or (meta.gunfighter and desc.category==0)) then hasAmmo=true end
+              if meta.deadSupport and ammo.count>0 then
+                local ground=EscalationGroundStores.isGroundWeapon(desc)
+                if ground then result.groundAmmo=true
+                elseif ground==nil then groundAmmoKnown=false end
+              end
             end
             -- The entire patrol must be combat-ready, not only the leader.
             if count==1 then result.ammo=hasAmmo else result.ammo=result.ammo and hasAmmo end
@@ -104,6 +117,7 @@ do
           end
         end
         if count==0 then return end
+        if meta.deadSupport and groundAmmoKnown and result.groundAmmo==nil then result.groundAmmo=false end
         local state=instance and instance.states[meta.group]
         local point=state and meta.route[state.index]
         result.refuelling=point and point.name=='REFUEL'
@@ -195,6 +209,11 @@ do
             local missile=weapon and knownType==true and desc.category==1 and interceptableMissile(desc)
             if missile or (not weapon and
               (desc.category==Unit.Category.AIRPLANE or desc.category==Unit.Category.HELICOPTER)) then
+              -- Sensors can report active aircraft on the ramp or after landing.
+              if not weapon and not target:inAir() then
+                cache[side][tostring(target:getID())]=nil
+                return
+              end
               -- Native DCS returns four flags for a current detection. Memory
               -- time/position/velocity follow only when the contact is not visible.
               -- Read live coordinates only after positional detection and range
@@ -319,8 +338,8 @@ do
       if not controller then return false,'not an airborne AI group' end
       local task
       if order.kind=='samAvoid' then
-        -- Replace the root mission to remove native EngageTargets and an
-        -- already-running pursuit. A pushed Orbit would retain en-route tasks.
+        -- Replace the root mission to end the existing native pursuit.
+        -- The escape leg stays clear of engagement tasks.
         local q=order.data.point
         local speed=math.max(200,p.speed)
         local function waypoint(point)
@@ -329,8 +348,14 @@ do
             task={id='ComboTask',params={tasks={}}}}
         end
         local finish=waypoint(q)
-        finish.task.params.tasks[1]={id='Orbit',enabled=true,auto=false,number=1,
-          params={pattern='Circle',point={x=q.x,y=q.z},altitude=q.y,speed=speed}}
+        -- Engage contacts in the cleared orbit area before starting the orbit.
+        -- The commander checks at least 17 km of SAM clearance at this point.
+        finish.task.params.tasks={
+          {id='EngageTargetsInZone',enabled=true,auto=false,number=1,
+            params={x=q.x,y=q.z,zoneRadius=10000,targetTypes={'Air'},value='Air',priority=0}},
+          {id='Orbit',enabled=true,auto=false,number=2,
+            params={pattern='Circle',point={x=q.x,y=q.z},altitude=q.y,speed=speed}},
+        }
         controller:setTask({id='Mission',params={airborne=true,route={points={waypoint(p.point),finish}}}})
         return true
       elseif order.kind=='intercept' then
@@ -396,7 +421,7 @@ do
       end
       return true
     end
-    function io.recover(s,p,threats)
+    function io.recover(s,p,threats,clear)
       local controller=controllerFor(s)
       if not controller then return false,'no AI controller' end
       local route=s.meta.route
@@ -425,10 +450,12 @@ do
         q.ETA_locked=false;q.speed_locked=true;points[#points+1]=q
         previous={x=target.x,y=q.type=='Land' and altitude or target.y,z=target.z}
       end
+      if clear and not clear(points) then return false,'air threat on recovery corridor' end
       controller:setTask({id='Mission',params={route={points=points}}})
       return true
     end
     function io.report(entry)
+      if entry.kind=="rtb" and EscalationFlightOutcomes then EscalationFlightOutcomes.returning(entry.group) end
       env.info(string.format('IMAC|%s|t=%.1f|side=%d|group=%s|%s',
         entry.kind,entry.time,entry.side,entry.group,entry.reason))
       if opt.reports and entry.kind~='error' and entry.kind~='blocked' then

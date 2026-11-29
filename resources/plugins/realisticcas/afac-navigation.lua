@@ -2,7 +2,7 @@
 assert(RealisticCAS and RealisticCAS.AFACSafety, 'load afac-safety.lua first')
 
 do
-  local A,S=RealisticCAS.AFACSafety,RealisticCAS.Sensors
+  local A,S,Search=RealisticCAS.AFACSafety,RealisticCAS.Sensors,RealisticCAS.AFACSearch
   function RealisticCAS.newAFACNavigation(fog,c)
     local threats,groups,order,byUnit={},{},{},{}
     local definitions=c.airDefenseThreats or {}
@@ -318,6 +318,7 @@ do
       end
       local state=RealisticCAS.afacNavigation[name]
       if state then state.waiting=nil end
+      Search.resetLap(name)
       env.info('REALISTIC_CAS_AFAC_NAV|ROUTE|'..name..'|mode='..mode..'|waypoint='..nextIndex)
       r.applied=false;return true
     end
@@ -372,6 +373,24 @@ if done then s.finished=true end
 return done==true
 end)()]],name,revision,name,name,name,seconds)
     end
+    local function patrolProgress(name,revision,index,count)
+      local progress=string.format([[
+local s=(RealisticCAS.afacNavigation or {})[%q]
+if not s or not s.active or s.revision~=%d then return end
+s.nextPoint=%d
+RealisticCAS.AFACSearch.patrolWaypoint(%q,%d,%d)
+]],name,revision,index%count+1,name,index,count)
+      if index<count then return progress end
+      return progress..string.format([[
+local g=Group.getByName(%q)
+if not g or not g:isExist() then return end
+for _,u in ipairs(g:getUnits())do
+  if u:isExist() and u:getPlayerName() then return end
+end
+g:getController():setCommand({id='SwitchWaypoint',
+  params={fromWaypointIndex=%d,goToWaypointIndex=2}})
+]],name,index+1)
+    end
     local function push(name,r,controller,source,plan)
       assert(#plan.path+1<r.meta.navigation.exitWaypoint, 'AFAC route lacks safe approach slots')
       deactivate(name)
@@ -384,24 +403,26 @@ end)()]],name,revision,name,name,name,seconds)
       end
       points[1]=waypoint(source,source.y,r.meta.navigation.speed)
       for index,p in ipairs(plan.path)do
-        -- Climb during the validated safe transit, not only after reaching its end.
         local point=waypoint(p,plan.altitude,r.meta.navigation.speed)
+        local command=plan.cloud and patrolProgress(name,r.revision,index,#plan.path) or string.format(
+          'local s=(RealisticCAS.afacNavigation or {})[%q]; if s and s.revision==%d then s.nextPoint=%d end',
+          name,r.revision,index+1)
         point.task.params.tasks[1]={number=1,auto=false,enabled=true,id='WrappedAction',
-          params={action={id='Script',params={command=string.format(
-            'local s=(RealisticCAS.afacNavigation or {})[%q]; if s and s.revision==%d then s.nextPoint=%d end',
-            name,r.revision,index+1)}}}}
+          params={action={id='Script',params={command=command}}}}
         points[index+1]=point
       end
       if plan.escape then
         points[1].speed=r.fastSpeed or r.meta.navigation.speed
         points[2].speed=r.fastSpeed or r.meta.navigation.speed
       end
-      local last=points[#plan.path+1]
-      last.task.params.tasks[2]={number=2,auto=false,enabled=true,id='ControlledTask',params={
-        task={id='Orbit',params={
-        pattern='Circle',point={x=plan.point.x,y=plan.point.z},
-        altitude=plan.altitude,speed=r.meta.navigation.speed}},
-        stopCondition={condition=condition(name,r.revision,r.meta.stationSeconds)}}}
+      if not plan.cloud then
+        local last=points[#plan.path+1]
+        last.task.params.tasks[2]={number=2,auto=false,enabled=true,id='ControlledTask',params={
+          task={id='Orbit',params={
+          pattern='Circle',point={x=plan.point.x,y=plan.point.z},
+          altitude=plan.altitude,speed=r.meta.navigation.speed}},
+          stopCondition={condition=condition(name,r.revision,r.meta.stationSeconds)}}}
+      end
       if plan.waiting or(r.plan and r.plan.waiting)then
         points[1].task.params.tasks[#points[1].task.params.tasks+1]={number=#points[1].task.params.tasks+1,
           auto=false,enabled=true,id='WrappedAction',params={action={id='Option',
@@ -412,12 +433,40 @@ end)()]],name,revision,name,name,name,seconds)
       if plan.waiting then controller:setCommand({id='SetUnlimitedFuel',params={value=false}})end
       controller:setTask({id='Mission',params={airborne=true,route={points=points}}})
       r.applied=true;r.plan=plan
+      Search.resetLap(name)
       env.info(string.format('REALISTIC_CAS_AFAC_NAV|PLAN|%s|revision=%d|altitude=%.0f|points=%d',
         name,r.revision,plan.altitude,#plan.path))
-      if not plan.waiting then
+      if plan.markOrbit then
+        env.info('REALISTIC_CAS_AFAC_NAV|MARK_ORBIT|'..name..'|'..plan.markOrbit)
+      elseif plan.cloud then
+        r.climbingFromCloud=true
+        notice(name,r,string.format('searching below the cloud base at %.0f m MSL.',plan.altitude))
+      elseif not plan.waiting then
         notice(name,r,string.format('avoiding known air defence; orbit %.0f m MSL.',plan.altitude))
       end
       return true
+    end
+    local function markOrbit(name,r,controller,input,state)
+      local mark=r.markOrbit
+      if not mark or mark.interrupted then return false end
+      local p,target=input.source,mark.point
+      local plan=r.plan
+      if r.applied and plan.markOrbit==mark.observer and state and state.active and not state.finished and
+        A.markOrbitSafe(input,plan,target,state.nextPoint,mark.canObserve) then return true end
+      local distance=A.distance(p,target)
+      for _,fraction in ipairs({0,0.4}) do
+        local shift=distance>0 and math.min(1,fraction*input.footprint/distance) or 0
+        local center={x=target.x+(p.x-target.x)*shift,z=target.z+(p.z-target.z)*shift}
+        -- Start the native orbit before crossing over the target.
+        local entryDistance=A.distance(p,center)
+        local lead=entryDistance>0 and math.min(0.5,input.footprint/(1.5*entryDistance)) or 0
+        local entry={x=center.x+(p.x-center.x)*lead,z=center.z+(p.z-center.z)*lead}
+        plan={point=center,path={entry},altitude=p.y,markOrbit=mark.observer}
+        if A.markOrbitSafe(input,plan,target,1,mark.canObserve) then
+          return push(name,r,controller,p,plan)
+        end
+      end
+      return false
     end
     local function waitForArea(name,r,controller,p,reason)
       local input=recoveryInput(r,p,r.meta.navigation.exitWaypoint)
@@ -489,34 +538,58 @@ end)()]],name,revision,name,name,name,seconds)
         depart(name,r,controller,bingo and 'BINGO fuel' or 'station complete',false);return
       end
       local p=source:getPoint()
+      local state=RealisticCAS.afacNavigation[name]
+      local n=m.navigation
+      if start and not Search.lapComplete(name) then
+        if not Search.inside(p,m.zone) then
+          -- Native waypoint patrols can cut a corner between controller visits.
+          -- Their ordered waypoint actions are the source of lap progress.
+          if not n.searchPath and not (r.applied and r.plan.cloud) then Search.resetLap(name) end
+        elseif r.applied then
+          local plan=r.plan
+          if state and state.active and not state.finished and state.nextPoint>#plan.path and
+            not (plan.cloud or plan.waiting or plan.escape or plan.markOrbit) then
+            Search.circleProgress(name,p,plan.point)
+          end
+        elseif not n.searchPath then
+          Search.racetrackProgress(name,p,n.points)
+        end
+      end
       local knownThreats=relevant(r.side,p,m)
+      local turnSpeed=math.max(n.speed,r.measuredSpeed)
+      local footprint=math.max(500,turnSpeed*turnSpeed/3.5)*1.5+250
+      local mark=r.markOrbit
+      if knownThreats and discardDestroyed(knownThreats)then r.nextPlan=nil;return end
+      -- The patrol replans less often. Check the active marking route on each
+      -- update so a moved ring also interrupts it when the threat count is unchanged.
+      if mark and not mark.interrupted and r.applied and r.plan.markOrbit==mark.observer and
+        state and state.active and not state.finished and (not knownThreats or
+          A.markOrbitThreatened(p,footprint,knownThreats,r.plan,state.nextPoint)) then
+        mark.interrupted=true
+        r.nextPlan=nil
+      end
       if not knownThreats then
         if r.nextWait and timer.getTime()<r.nextWait then return end
         r.nextWait=timer.getTime()+5
         waitForArea(name,r,controller,p,'too many known threats for bounded planning');return
       end
       r.nextWait=nil
-      if discardDestroyed(knownThreats)then r.nextPlan=nil;return end
       if r.nextPlan and timer.getTime()<r.nextPlan and r.threatCount==#knownThreats and
         math.abs(p.y-r.lastAltitude)<100 then return end
       r.nextPlan=timer.getTime()+5;r.threatCount=#knownThreats;r.lastAltitude=p.y
-      local n=m.navigation
       local center={x=(n.points[1].x+n.points[2].x)/2,z=(n.points[1].z+n.points[2].z)/2}
       local ground=land.getHeight({x=center.x,y=center.z})
       local altitude=n.altitude+(n.altType=='RADIO' and ground or 0)
-      local maxAltitude=ceiling and ceiling>300 and ceiling-300 or altitude
-      maxAltitude=math.min(maxAltitude,ground+(c.probability and c.probability.opticalMaxAGL or 7010.4))
+      local aircraftLimit=ceiling and ceiling>300 and ceiling-300 or altitude
+      local maxAltitude=math.min(aircraftLimit,ground+(c.probability and c.probability.opticalMaxAGL or 7010.4))
       local clouds=c.afacAvoidance.clouds
-      if clouds then maxAltitude=math.min(maxAltitude,clouds.base-300) end
-      local turnSpeed=math.max(n.speed,r.measuredSpeed)
-      local footprint=math.max(500,turnSpeed*turnSpeed/3.5)*1.5+250
+      if clouds then maxAltitude=math.min(maxAltitude,clouds.base-150) end
       local input={source=p,zone=m.zone,points=n.points,altitude=altitude,
         searchPath=n.searchPath,patrolAltType=n.altType,checkEntry=not start or r.applied,
         maxAltitude=maxAltitude,footprint=footprint,threats=knownThreats,clearance=150,
         directOnly=n.exitWaypoint==3,
         holdPoint=r.plan and r.plan.point,
         approach=not start,height=function(q)return land.getHeight({x=q.x,y=q.z})end}
-      local state=RealisticCAS.afacNavigation[name]
       if r.plan and r.plan.escape and state and state.active and not state.finished and
         (state.nextPoint<2 or r.measuredSpeed>n.speed*1.2)then
         local egressInput=recoveryInput(r,p,n.exitWaypoint)
@@ -538,7 +611,26 @@ end)()]],name,revision,name,name,name,seconds)
           return
         end
       end
-      if r.applied and not r.plan.waiting and state and state.active and not state.finished and
+      if start and markOrbit(name,r,controller,input,state) then return end
+      local lowPatrol=r.applied and r.plan.cloud
+      if start and clouds and clouds.visualTransmission and clouds.visualTransmission<=0.4 and
+        (p.y>=clouds.base or lowPatrol)then
+        if lowPatrol and state and state.active and A.cloudPatrolSafe(input,r.plan,state.nextPoint)then return end
+        local count=n.searchPath and #n.searchPath or #n.points
+        if count+1<n.exitWaypoint then
+          local patrol=A.cloudPatrol(input,maxAltitude)
+          if patrol then push(name,r,controller,p,patrol);return end
+        end
+        -- A blocked descent does not remove the previously usable altitude.
+        input.maxAltitude=math.max(maxAltitude,math.min(aircraftLimit,math.max(p.y,altitude)))
+      end
+      if lowPatrol or r.climbingFromCloud then
+        -- A low patrol may have to climb before it can safely rejoin the original route.
+        input.maxAltitude=math.max(input.maxAltitude,math.min(altitude,aircraftLimit))
+        input.checkLowEntry=p.y<altitude-100
+        r.climbingFromCloud=input.checkLowEntry
+      end
+      if r.applied and not lowPatrol and not r.plan.waiting and not r.plan.markOrbit and state and state.active and not state.finished and
         p.y<r.plan.altitude-100 and A.requirement(input) and A.safePlan(input,r.plan,state.nextPoint) then
         if not start and not r.plan.approach and RealisticCAS.AFACSearch.inside(p,m.zone) then
           RealisticCAS.afacStations=RealisticCAS.afacStations or {};RealisticCAS.afacStations[name]=timer.getTime()
@@ -557,7 +649,7 @@ end)()]],name,revision,name,name,name,seconds)
         if not start and not plan.approach and RealisticCAS.AFACSearch.inside(p,m.zone) then
           RealisticCAS.afacStations=RealisticCAS.afacStations or {};RealisticCAS.afacStations[name]=timer.getTime()
         end
-        local changed=not r.applied or r.plan.waiting~=plan.waiting or A.distance(r.plan.point,plan.point)>250 or
+        local changed=not r.applied or lowPatrol or r.plan.markOrbit or r.plan.waiting~=plan.waiting or A.distance(r.plan.point,plan.point)>250 or
           math.abs(r.plan.altitude-plan.altitude)>100
         if not changed then
           local remaining=state and state.nextPoint or 1
@@ -569,6 +661,25 @@ end)()]],name,revision,name,name,name,seconds)
           if wasWaiting then notice(name,r,'assigned area accessible; resuming the mission.')end
         end
       end
+    end
+    function api:requestMarkOrbit(name,observer,point,canObserve)
+      local r=groups[name]
+      if not self.active or not r or (r.markOrbit and r.markOrbit.observer~=observer) then return end
+      if not r.markOrbit then
+        r.nextPlan=nil;urgent[name]=0
+        r.markOrbit={observer=observer}
+      end
+      r.markOrbit.point=point;r.markOrbit.canObserve=canObserve
+    end
+    function api:markOrbitInterrupted(name,observer)
+      local r=groups[name]
+      return r and r.markOrbit and r.markOrbit.observer==observer and r.markOrbit.interrupted==true
+    end
+    function api:endMarkOrbit(name,observer)
+      local r=groups[name]
+      if not r or not r.markOrbit or r.markOrbit.observer~=observer then return end
+      r.markOrbit=nil
+      if r.applied and r.plan.markOrbit then r.nextPlan=nil;urgent[name]=0 end
     end
     function api:clear(name,p)
       local r=groups[name]

@@ -1,7 +1,9 @@
 """Dialogs for creating and editing ATO packages."""
 
 import logging
+from datetime import datetime
 from typing import Optional
+from uuid import UUID
 
 from PySide6.QtCore import QItemSelection, QSignalBlocker, QTime, Qt, Signal
 from PySide6.QtWidgets import (
@@ -10,6 +12,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QMessageBox,
+    QMenu,
     QTimeEdit,
     QVBoxLayout,
     QLineEdit,
@@ -19,7 +22,8 @@ from PySide6.QtWidgets import (
 from game.ato.flight import Flight
 from game.ato.flightplans.planningerror import PlanningError
 from game.ato.package import Package
-from game.commander.coordinatedtot import plan_coordinated_tot
+from game.ato import prerequisites
+from game.ato.traveltime import TotEstimator
 from game.game import Game
 from game.radio.radios import RadioFrequency
 from game.server import EventStream
@@ -29,6 +33,7 @@ from qt_ui.models import GameModel, PackageModel
 from qt_ui.uiconstants import EVENT_ICONS
 from qt_ui.widgets.QFrequencyWidget import QFrequencyWidget
 from qt_ui.widgets.ato import QFlightList
+from qt_ui.widgets.prerequisitelist import PrerequisiteList
 from qt_ui.widgets.cards import card, caption, make_transparent
 from qt_ui.widgets.controls import (
     button,
@@ -57,6 +62,9 @@ class QPackageDialog(QDialog):
         super().__init__(parent)
         self.game_model = game_model
         self.package_model = model
+        self.ato_model = (
+            game_model.ato_model if game_model.is_ownfor else game_model.red_ato_model
+        )
         self.add_flight_dialog: Optional[QFlightCreator] = None
 
         self.setMinimumSize(1000, 600)
@@ -154,6 +162,7 @@ class QPackageDialog(QDialog):
         self.tot_spinner = QTimeEdit(self.tot_qtime())
         self.tot_spinner.setMinimumTime(QTime(0, 0))
         self.tot_spinner.setDisplayFormat("hh:mm:ss")
+        self.tot_spinner.setKeyboardTracking(False)
         self.tot_spinner.timeChanged.connect(self.save_tot)
         self.tot_spinner.setToolTip(
             "Mission clock time at which the package reaches its target."
@@ -179,16 +188,6 @@ class QPackageDialog(QDialog):
         )
         self.auto_asap.toggled.connect(self.set_asap)
         self.tot_column.addWidget(self.auto_asap)
-        self.auto_coordinated = QCheckBox("Coordinated")
-        self.auto_coordinated.setStyleSheet(self.auto_asap.styleSheet())
-        self.auto_coordinated.setToolTip(
-            "Time an attack behind SEAD/DEAD covering its target. The window "
-            "opens two minutes after the latest suppressor and lasts eight minutes. "
-            "An unreachable or missing window keeps ASAP timing with a warning."
-        )
-        self.auto_coordinated.setChecked(self.package_model.package.auto_coordinated)
-        self.auto_coordinated.toggled.connect(self.set_coordinated)
-        self.tot_column.addWidget(self.auto_coordinated)
         self.tot_column.addStretch()
 
         self.tot_help_label = QLabel(
@@ -259,11 +258,28 @@ class QPackageDialog(QDialog):
         self.departures_label.setWordWrap(True)
         self.layout.addWidget(self.departures_label)
 
+        prerequisite_row = QHBoxLayout()
+        prerequisite_row.addWidget(caption("Required flights"))
+        prerequisite_row.addStretch()
+        self.add_prerequisite = button(
+            "Add pre-requisite package", handler=self.choose_prerequisite
+        )
+        self.add_prerequisite.setAutoDefault(False)
+        self.add_prerequisite.setToolTip(
+            "Choose the flight this package will wait for."
+        )
+        prerequisite_row.addWidget(self.add_prerequisite)
+        self.layout.addLayout(prerequisite_row)
+        self.dependencies = PrerequisiteList()
+        self.dependencies.open_requested.connect(self.open_prerequisite_package)
+        self.dependencies.remove_requested.connect(self.remove_prerequisite)
+        self.layout.addWidget(self.dependencies)
+
         self.button_layout = QHBoxLayout()
         self.layout.addLayout(self.button_layout)
 
         self.footer_hint = value_label(
-            "Double-click a flight to edit its plan and loadout."
+            "Double-click a flight to edit it, or a required flight to open its package."
         )
         self.button_layout.addWidget(self.footer_hint)
         self.button_layout.addStretch()
@@ -308,17 +324,193 @@ class QPackageDialog(QDialog):
             return
         # TODO: This is going to break horribly around midnight.
         time = self.tot_spinner.time()
-        self.package_model.set_tot(
+        self.change_timing(
             self.package_model.package.time_over_target.replace(
                 hour=time.hour(), minute=time.minute(), second=time.second()
-            )
+            ),
+            asap=False,
         )
 
     def set_asap(self, checked: bool) -> None:
-        self.package_model.set_asap(checked)
+        package = self.package_model.package
+        when = (
+            TotEstimator(package).earliest_tot(
+                self.game_model.sim_controller.current_time_in_sim
+            )
+            if checked
+            else package.time_over_target
+        )
+        self.change_timing(when, asap=checked)
 
-    def set_coordinated(self, checked: bool) -> None:
-        self.package_model.set_coordinated(checked)
+    def change_timing(self, when: datetime, *, asap: bool) -> None:
+        package = self.package_model.package
+        if when == package.time_over_target and asap == package.auto_asap:
+            return
+        conflicts = prerequisites.conflicting_links(
+            self.prerequisite_packages(), package, when
+        )
+        if conflicts:
+            links = "\n".join(
+                f"{prerequisites.package_name(owner)} → "
+                f"{prerequisites.dependency_label(flight, package_tot=when if flight.package is package else None)}"
+                for owner, flight in conflicts
+            )
+            proposed = when.isoformat(sep=" ", timespec="seconds")
+            if any(not owner.all_flights_waiting_for_start() for owner, _ in conflicts):
+                QMessageBox.warning(
+                    self,
+                    "Timing is locked",
+                    "A package with an affected prerequisite has already started.\n\n"
+                    + links,
+                )
+                accepted = False
+            else:
+                accepted = (
+                    QMessageBox.question(
+                        self,
+                        "Remove conflicting prerequisites?",
+                        f"A TOT of {proposed} conflicts with the following prerequisites. Apply the new time and remove these links?\n\n{links}",
+                        QMessageBox.StandardButton.Yes
+                        | QMessageBox.StandardButton.Cancel,
+                        QMessageBox.StandardButton.Cancel,
+                    )
+                    == QMessageBox.StandardButton.Yes
+                )
+            if not accepted:
+                self.update_tot()
+                with QSignalBlocker(self.auto_asap):
+                    self.auto_asap.setChecked(package.auto_asap)
+                return
+            for owner, flight in conflicts:
+                owner.prerequisite_flights.remove(flight.id)
+        package.auto_asap = asap
+        package.time_over_target = when
+        self.package_model.notify_tot_changed()
+        if conflicts:
+            with EventStream.event_context() as events:
+                for owner in {owner for owner, _ in conflicts}:
+                    events.update_flights_in_package(owner)
+                    if owner is not package:
+                        self.ato_model.package_models.acquire(
+                            owner
+                        ).notify_tot_changed()
+
+    def prerequisite_packages(self) -> list[Package]:
+        package = self.package_model.package
+        packages = list(self.ato_model.ato.packages)
+        if package not in packages:
+            packages.append(package)
+        return packages
+
+    def choose_prerequisite(self) -> None:
+        package = self.package_model.package
+        packages = self.prerequisite_packages()
+        menu = QMenu(self)
+        choices = {}
+        for candidate in packages:
+            for flight in candidate.flights:
+                if (
+                    flight.flight_type in prerequisites.ELIGIBLE
+                    and flight.id not in package.prerequisite_flights
+                ):
+                    choices[menu.addAction(prerequisites.dependency_label(flight))] = (
+                        flight
+                    )
+        if not choices:
+            QMessageBox.information(
+                self,
+                "Mission prerequisites",
+                "There are no further DEAD, SEAD or Fighter Sweep flights in this ATO.",
+            )
+            return
+        selected = menu.exec(
+            self.add_prerequisite.mapToGlobal(self.add_prerequisite.rect().bottomLeft())
+        )
+        if selected not in choices:
+            return
+        try:
+            self.add_selected_prerequisite(choices[selected])
+        except ValueError as ex:
+            QMessageBox.warning(self, "Cannot add prerequisite", str(ex))
+
+    def add_selected_prerequisite(self, flight: Flight) -> None:
+        package = self.package_model.package
+        try:
+            prerequisites.add(package, flight, self.prerequisite_packages())
+        except prerequisites.TimingConflict as conflict:
+            if not all(p.all_flights_waiting_for_start() for p in conflict.adjustments):
+                raise ValueError(
+                    f"{conflict} A package has already started and its TOT is locked."
+                ) from conflict
+            changes = []
+            for changed, when in conflict.adjustments.items():
+                fmt = (
+                    "%H:%M:%S"
+                    if changed.time_over_target.date() == when.date()
+                    else "%Y-%m-%d %H:%M:%S"
+                )
+                changes.append(
+                    f"{prerequisites.package_name(changed)}: {changed.time_over_target:{fmt}} → {when:{fmt}}"
+                )
+            message = (
+                f"{conflict}\n\nAdd this prerequisite and adjust the following package times?\n\n"
+                + "\n".join(changes)
+            )
+            if any(p.auto_asap for p in conflict.adjustments):
+                message += "\n\nAdjusted packages will use a fixed TOT."
+            if (
+                QMessageBox.question(self, "Adjust times over target?", message)
+                != QMessageBox.StandardButton.Yes
+            ):
+                return
+            prerequisites.add(
+                package,
+                flight,
+                self.prerequisite_packages(),
+                approved_times=conflict.adjustments,
+            )
+            for changed in conflict.adjustments:
+                if changed is not package:
+                    self.ato_model.package_models.acquire(changed).update_tot()
+                    EventStream.put_nowait(
+                        GameUpdateEvents().update_flights_in_package(changed)
+                    )
+        self.on_prerequisites_changed()
+
+    def open_prerequisite_package(self, key: UUID) -> None:
+        from qt_ui.dialogs import Dialog
+
+        flight = self.package_model.package.prerequisite_flight(key)
+        if flight is None:
+            return
+        if flight.package is self.package_model.package:
+            self.raise_()
+            self.activateWindow()
+            return
+        model = self.ato_model.package_models.acquire(flight.package)
+        if self.isModal():
+            dialog = QEditPackageDialog(self.game_model, model, parent=self)
+            dialog.exec()
+            dialog.deleteLater()
+            self.update_package_context()
+        else:
+            Dialog.open_edit_package_dialog(model)
+
+    def remove_prerequisite(self, key: UUID) -> None:
+        package = self.package_model.package
+        if (
+            key in package.prerequisite_flights
+            and package.all_flights_waiting_for_start()
+        ):
+            package.prerequisite_flights.remove(key)
+            self.on_prerequisites_changed()
+
+    def on_prerequisites_changed(self) -> None:
+        self.package_model.update_tot()
+        EventStream.put_nowait(
+            GameUpdateEvents().update_flights_in_package(self.package_model.package)
+        )
+        self.update_package_context()
 
     def set_shared_route(self, checked: bool) -> None:
         from game.ato.sharedroute import set_enabled
@@ -498,14 +690,12 @@ class QPackageDialog(QDialog):
         self.edit_flight_button.setEnabled(selected)
         self.delete_flight_button.setEnabled(selected)
         waiting = package.all_flights_waiting_for_start()
-        self.tot_spinner.setEnabled(
-            waiting and not package.auto_asap and not package.auto_coordinated
-        )
+        self.tot_spinner.setEnabled(waiting and not package.auto_asap)
         self.auto_asap.setEnabled(waiting)
-        self.auto_coordinated.setEnabled(waiting)
-        with QSignalBlocker(self.auto_asap), QSignalBlocker(self.auto_coordinated):
+        self.add_prerequisite.setEnabled(waiting)
+        self.dependencies.refresh(package, waiting)
+        with QSignalBlocker(self.auto_asap):
             self.auto_asap.setChecked(package.auto_asap)
-            self.auto_coordinated.setChecked(package.auto_coordinated)
         self.timing_hint.setText(
             "Timing is locked while flights are active."
             if not waiting
@@ -515,19 +705,11 @@ class QPackageDialog(QDialog):
                 else "Manual arrival time for this package."
             )
         )
-        if waiting and package.auto_coordinated and flights:
-            coalition = flights[0].coalition
-            plan = plan_coordinated_tot(
-                package,
-                coalition.ato.packages,
-                self.game_model.sim_controller.current_time_in_sim,
-                coalition.game.settings.desired_player_mission_duration,
-            )
-            timing = "ASAP: no applicable SEAD/DEAD window."
-            if plan.behind:
-                names = ", ".join(p.target.name for p in plan.behind)
-                timing = f"Coordinated behind SEAD/DEAD on {names}, {plan.tot:%H:%M}."
-            self.timing_hint.setText("\n".join([timing, *plan.warnings]))
+        if package.prerequisite_flights:
+            try:
+                prerequisites.validate(self.prerequisite_packages())
+            except ValueError as ex:
+                self.timing_hint.setText(str(ex))
         if not flights:
             self.package_context.setText("0 flights  ·  0 aircraft  ·  0 player slots")
             self.departures_label.setText("")
@@ -588,15 +770,11 @@ class QNewPackageDialog(QPackageDialog):
         super().__init__(
             game_model,
             PackageModel(
-                Package(target, game_model.game.db.flights, auto_coordinated=True),
+                Package(target, game_model.game.db.flights, auto_asap=True),
                 game_model,
             ),
             parent=parent,
         )
-        self.ato_model = (
-            game_model.ato_model if game_model.is_ownfor else game_model.red_ato_model
-        )
-
         # In the *new* package dialog, a package has been created and may have aircraft
         # assigned to it, but it is not a part of the ATO until the user saves it.
         #
@@ -640,10 +818,9 @@ class QEditPackageDialog(QPackageDialog):
     Changes to existing packages occur immediately.
     """
 
-    def __init__(self, gm: GameModel, package: PackageModel) -> None:
-        super().__init__(gm, package)
+    def __init__(self, gm: GameModel, package: PackageModel, parent=None) -> None:
+        super().__init__(gm, package, parent)
         self.package_model.deleted.connect(self.close)
-        self.ato_model = gm.ato_model if gm.is_ownfor else gm.red_ato_model
 
         self.delete_button = button("Delete package", "danger", self.on_delete)
         self.delete_button.setAutoDefault(False)

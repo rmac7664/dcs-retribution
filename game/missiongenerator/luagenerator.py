@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Optional
 from uuid import uuid4
 
 from dcs import Mission
+from dcs.lua import dumps
 from dcs.action import DoScript, DoScriptFile
 from dcs.translation import String
 from dcs.triggers import TriggerStart
@@ -16,6 +17,8 @@ from game.ato import FlightType
 from game.data.units import UnitClass
 from game.dcs.aircrafttype import AircraftType
 from game.plugins import LuaPluginManager
+from game.settings.settings import MISSION_LOG_OPTIONS
+from game.squadrons.pilotnameformat import format_pilot_name
 from game.theater import TheaterGroundObject
 from game.theater.theatergroup import SceneryUnit
 from game.theater.iadsnetwork.iadsrole import IadsRole
@@ -25,7 +28,7 @@ from .gpsjammingluadata import populate_gps_jamming_lua
 from .navalmagazineluadata import populate_naval_magazines_lua
 from .missiondata import MissionData
 from .realisticcascampaign import prepare_campaign, inject_campaign
-from . import imac
+from . import flightoutcomes, imac
 
 if TYPE_CHECKING:
     from game import Game
@@ -49,19 +52,25 @@ class LuaGenerator:
     def generate(self) -> None:
         # Same plugin-manager settings as injection; preflight before adding Lua.
         realistic_cas = prepare_campaign(self, LuaPluginManager.plugins())
-        imac_options = imac.options(LuaPluginManager.plugins())
+        imac_options = imac.options(self.game.settings)
         existing_start_triggers = [
             x for x in self.mission.triggerrules.triggers if isinstance(x, TriggerStart)
         ]
         self.generate_plugin_data()
-        self._seed_pilot_roster()
         self.inject_plugins()
+        if self.game.settings.gps_jamming_enabled:
+            self.inject_plugin_script(
+                "gpsjamming", "gpsjamming-config.lua", "gpsjamming-config"
+            )
+        if self.game.settings.mission_log_enabled:
+            self._inject_mission_log()
         self._inject_aircraft_maintenance()
         self._seed_scenery_objectives()
         self._seed_persistent_damage()
         self._inject_barcap_refuelling()
         self._inject_sam_transit_defense()
         inject_campaign(self, realistic_cas)
+        flightoutcomes.inject(self)
         imac.inject(self, imac.configure(self, imac_options))
         for t in existing_start_triggers:
             self.mission.triggerrules.triggers.remove(t)
@@ -248,30 +257,26 @@ class LuaGenerator:
         self.mission.triggerrules.triggers.append(trigger)
         logging.info("Seeded %d building objectives for scenery matching", len(rows))
 
+    def _inject_mission_log(self) -> None:
+        self._seed_pilot_roster()
+        options = {
+            key: getattr(self.game.settings, field)
+            for key, field in MISSION_LOG_OPTIONS.items()
+        }
+        self.inject_lua_trigger(
+            "dcsRetribution.missionLog = " + dumps(options), "Mission Log settings"
+        )
+        self.inject_plugin_script("missionlog", "missionlog.lua", "missionlog")
+
     def _seed_pilot_roster(self) -> None:
         """Hand the Mission Log the name of the pilot behind every unit.
 
         A DCS event names a unit "STAG BARCAP|2|14|F-15C Eagle| Pilot #2". The
         aircraft is in there, but the pilot is not: only Escalation knows who
-        was rostered into that seat. This is that mapping, and it is seeded only
-        when the plugin that reads it is switched on -- an unused table of a few
-        hundred names in every mission is pure weight.
+        was rostered into that seat. Export that mapping for the mission log.
         """
         if self.unit_map is None:
             return
-        # Asked of the plugin manager, which is also what decides whether the
-        # script that reads this table gets injected. Reading game.settings
-        # directly looked equivalent and was not: the manager is a class-level
-        # singleton holding whatever Settings it was last loaded with, so
-        # starting a second campaign left it answering for the first. The script
-        # went in and the roster did not, and every message named an aircraft
-        # with no pilot behind it.
-        if not any(
-            plugin.identifier == "missionlog" and plugin.enabled
-            for plugin in LuaPluginManager.plugins()
-        ):
-            return
-
         rows = []
         for unit_name, flying_unit in self.unit_map.aircraft.items():
             if flying_unit.pilot is None:
@@ -289,8 +294,7 @@ class LuaGenerator:
         self.mission.triggerrules.triggers.append(trigger)
         logging.info("Seeded %d pilots for the mission log", len(rows))
 
-    @staticmethod
-    def _addressed(flying_unit: "FlyingUnit") -> str:
+    def _addressed(self, flying_unit: "FlyingUnit") -> str:
         """The pilot as the rest of the game addresses him: rank first, when he holds one.
 
         The in-mission log is the one place a pilot is named while you are flying with
@@ -300,7 +304,8 @@ class LuaGenerator:
         pilot = flying_unit.pilot
         assert pilot is not None
         rank = flying_unit.flight.squadron.pilot_rank(pilot)
-        return pilot.name if rank is None else f"{rank.abbreviation} {pilot.name}"
+        name = format_pilot_name(pilot.name, self.game.settings)
+        return name if rank is None else f"{rank.abbreviation} {name}"
 
     def generate_plugin_data(self) -> None:
         lua_data = LuaData("dcsRetribution")
@@ -350,17 +355,6 @@ class LuaGenerator:
             awacs_item.add_key_value("dcsGroupName", awacs.group_name)
             awacs_item.add_key_value("callsign", awacs.callsign)
             awacs_item.add_key_value("radio", str(awacs.freq.mhz))
-
-        jtacs_object = lua_data.add_item("JTACs")
-        for jtac in self.mission_data.jtacs:
-            jtac_item = jtacs_object.add_item()
-            jtac_item.add_key_value("dcsGroupName", jtac.group_name)
-            jtac_item.add_key_value("callsign", jtac.callsign)
-            jtac_item.add_key_value("zone", jtac.region)
-            jtac_item.add_key_value("dcsUnit", jtac.unit_name)
-            jtac_item.add_key_value("laserCode", jtac.code)
-            jtac_item.add_key_value("radio", str(jtac.freq.mhz))
-            jtac_item.add_key_value("modulation", jtac.freq.modulation.name)
 
         logistics_object = lua_data.add_item("Logistics")
         logistics_flights = logistics_object.add_item("flights")
@@ -534,10 +528,10 @@ class LuaGenerator:
         # Its weapon set is disjoint from the cruise-missile one above, so a shot is
         # never charged to both magazines.
         populate_naval_magazines_lua(lua_data, self.game, self.mission_data)
-        # GPS jamming: hands the plugin every live jammer's position, reach and miss
+        # GPS jamming: exports every live jammer's position, reach and miss
         # radius, plus the curated satellite-guided weapon patterns. Emits nothing
         # unless the setting is on and a live jammer exists, so an ordinary mission
-        # carries no gpsJamming node at all and the plugin no-ops.
+        # carries no gpsJamming node at all and the script no-ops.
         populate_gps_jamming_lua(lua_data, self.game, self.mission_data)
 
         trigger = TriggerStart(comment="Set DCS Escalation data")
@@ -595,9 +589,9 @@ class LuaGenerator:
 
 class LuaValue:
     key: Optional[str]
-    value: str | list[str] | bool | int
+    value: str | list[str] | bool | int | float
 
-    def __init__(self, key: Optional[str], value: str | list[str] | bool | int):
+    def __init__(self, key: Optional[str], value: str | list[str] | bool | int | float):
         self.key = key
         self.value = value
 
@@ -605,7 +599,7 @@ class LuaValue:
         serialized_value = self.key + " = " if self.key else ""
         if isinstance(self.value, bool):
             serialized_value += "true" if self.value else "false"
-        elif isinstance(self.value, int):
+        elif isinstance(self.value, (int, float)):
             serialized_value += str(self.value)
         elif isinstance(self.value, str):
             serialized_value += f'"{escape_string_for_lua(self.value)}"'
@@ -632,7 +626,7 @@ class LuaItem(ABC):
     def add_data_array(self, key: str, values: list[str]) -> None:
         self._add_value(LuaValue(key, values))
 
-    def add_key_value(self, key: str, value: str | bool | int) -> None:
+    def add_key_value(self, key: str, value: str | bool | int | float) -> None:
         self._add_value(LuaValue(key, value))
 
     def _add_value(self, value: LuaValue) -> None:

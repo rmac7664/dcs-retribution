@@ -101,7 +101,7 @@ def runtime() -> Any:
         end
         function tick(t)now=t;scheduled[1](nil,t)end
     """)
-    for name in ("geometry.lua", "commander.lua", "imac-dcs.lua"):
+    for name in ("ground-stores.lua", "geometry.lua", "commander.lua", "imac-dcs.lua"):
         lua.execute((ROOT / name).read_text(encoding="utf-8"))
     return lua
 
@@ -169,6 +169,58 @@ def test_native_detection_uses_last_observed_position_not_live_enemy_position() 
     assert lua.eval("groups.CAP.pushes[1].params.task.id") == "AttackGroup"
     assert lua.eval("bandit.positionReads") == 0
     assert lua.eval("#groups.CAP.rtbs") == 0
+
+
+@pytest.mark.parametrize("recovery_blocked", [False, True])
+def test_evading_sead_sweep_recovers_when_all_survivors_are_winchester(
+    recovery_blocked: bool,
+) -> None:
+    lua = runtime()
+    lua.globals().recoveryBlocked = recovery_blocked
+    lua.execute("""
+        Weapon={Category={SHELL=0,MISSILE=1,ROCKET=2,BOMB=3},
+          MissileCategory={AAM=1,SAM=2,OTHER=6}}
+        local flight=cfg.flights[1]
+        flight.mode='dead';flight.seadMission=true;flight.deadSupport=true;flight.endTime=nil
+        flight.route[4].name='SEAD Sweep';flight.route[4].x=80000
+        flight.route[6]=flight.route[5]
+        flight.route[5]={name='ALIGN',x=recoveryBlocked and 60000 or -30000,y=0,
+          alt=1500,type='Turning Point',speed=220}
+        bandit.attributes={Fighters=true};bandit.observedX=18000
+        awacs.detections={bandit}
+        wingman=add('WINGMAN',2,0,true,{Fighters=true})
+        groups.CAP.units[2]=wingman
+        function wingman:getAmmo()return self.stores end
+        wingman.stores={{count=1,desc={category=1,missileCategory=6}}}
+    """)
+    start(lua)
+    lua.execute("""
+        EscalationIMAC.reached('CAP',3)
+        tick(5)
+        local state=EscalationIMAC.instance.states.CAP
+        assert(state.order.kind=='evade')
+        local stop=loadstring(groups.CAP.pushes[1].params.stopCondition.condition)
+        cap.x=15000;wingman.x=15000
+        cap.velocity.x=220;wingman.velocity.x=220
+        bandit.observedX=148500;bandit.observedVelocity={x=0,y=0,z=0}
+        tick(15)
+        assert(state.order.kind=='evade' and #groups.CAP.rtbs==0)
+        wingman.stores=nil
+        tick(25)
+        assert(state.order.kind=='evade' and #groups.CAP.rtbs==0)
+        wingman.stores={{count=4,desc={category=1,missileCategory=1}}}
+        tick(35)
+        if recoveryBlocked then
+          assert(state.order.kind=='evade' and #groups.CAP.rtbs==0 and not stop())
+          bandit.observedX=250000
+          tick(65)
+        end
+        assert(state.finished and #groups.CAP.rtbs==1 and stop())
+        local route=groups.CAP.rtbs[1].params.route.points
+        assert(#route==3 and route[2].name=='ALIGN' and route[3].type=='Land')
+        assert(EscalationIMAC.instance.history[#EscalationIMAC.instance.history].reason==
+          'WINCHESTER during fighter evasion')
+    """)
 
 
 def test_current_native_detection_returns_four_flags_without_memory_vectors() -> None:
@@ -324,6 +376,40 @@ def test_current_awacs_contact_is_shared_for_protection_and_evasion() -> None:
     lua.execute("tick(5)")
     assert lua.eval("groups.CAP.pushes[1].params.task.id") == "AttackGroup"
     assert lua.eval("groups.AWACS.pushes[1].params.task.id") == "Orbit"
+
+
+@pytest.mark.parametrize("visible", [False, True])
+def test_parked_aircraft_do_not_divert_a_strike(visible: bool) -> None:
+    lua = runtime()
+    lua.globals().cfg.flights[3] = lua.table_from(
+        metadata("STRIKE", "strike"), recursive=True
+    )
+    lua.globals().visible = visible
+    lua.execute("""
+        add('STRIKE',2,0,true)
+        local support=add('KJ-2000',1,12000,false,{AWACS=true})
+        bandit.air=false;bandit.x=14000;bandit.knownType=false
+        bandit.visible=visible;support.visible=visible
+        bandit.poison=false;awacs.detections={bandit,support}
+    """)
+    start(lua)
+    lua.execute("EscalationIMAC.reached('STRIKE',2);tick(5);tick(15)")
+    assert lua.eval("#groups.STRIKE.pushes") == 0
+    assert lua.eval("#groups.CAP.pushes") == 0
+    assert lua.eval("bandit.positionReads + units['KJ-2000-unit'].positionReads") == 0
+
+
+def test_detected_aircraft_can_take_off_and_land_between_sensor_updates() -> None:
+    lua = runtime()
+    lua.execute("""
+        awacs.detections={bandit};bandit.air=false;bandit.visible=true
+        bandit.poison=false;bandit.velocity.x=-250
+    """)
+    start(lua)
+    lua.execute("tick(5);bandit.air=true;tick(15)")
+    assert lua.eval("EscalationIMAC.instance.states.CAP.order.kind") == "intercept"
+    lua.execute("bandit.air=false;tick(25)")
+    assert lua.eval("EscalationIMAC.instance.states.CAP.order") is None
 
 
 @pytest.mark.parametrize(
@@ -550,7 +636,7 @@ def test_debug_reports_source_orders_and_rejection_reasons_without_normal_report
     assert "IMAC|DEBUG|" in log
     assert "AWACS AWACS" in log
     assert "intercept; target group=" in log
-    assert "fuel=" in log and "remaining=" in log
+    assert "|active|" not in log
     assert lua.eval("#messages") > 0
     assert lua.eval("#messages") <= 4
     assert lua.eval("messages[1].side") == 2
@@ -624,12 +710,15 @@ def test_opfor_debug_routes_to_blue_only_when_enabled(
 
 def test_opfor_debug_has_its_own_budget_and_keeps_routine_status_off_screen() -> None:
     lua = runtime()
-    lua.execute("cfg.options.debug=true;cfg.options.debugOpfor=true")
+    lua.execute(
+        "cfg.options.debug=true;cfg.options.debugOpfor=true;cfg.options.debugOrbit=true"
+    )
     capture_debug_io(lua)
     lua.execute("""
         testIO.debug(1,'commander','authority','AWACS test',true)
         testIO.debug(1,'commander','status','test snapshot',false)
-        for _,reason in ipairs({'landing approach','not airborne','flight unavailable'})do
+        for _,reason in ipairs({'landing approach','not airborne','flight unavailable',
+          'no active command authority'})do
           testIO.debug(1,'RED PATROL','availability',reason,true)
         end
         assert(#messages==0)
@@ -667,6 +756,7 @@ def test_opfor_debug_does_not_mirror_normal_order_reports() -> None:
     [
         ("cap.air=false", "not airborne"),
         ("cap.active=false", "flight unavailable"),
+        ("awacs.radar=false", "no active command authority"),
         (
             "cfg.flights[1].returnInterceptor=true;cfg.flights[1].returnStartIndex=2;"
             "cfg.flights[1].approachIndex=5;cap.x=-50000;cap.alt=1000",
@@ -678,7 +768,10 @@ def test_routine_availability_debug_stays_in_the_log_without_using_screen_budget
     change: str, reason: str
 ) -> None:
     lua = runtime()
-    lua.execute("cfg.options.debug=true;cfg.options.reports=false;" + change)
+    lua.execute(
+        "cfg.options.debug=true;cfg.options.debugAvailability=true;cfg.options.reports=false;"
+        + change
+    )
     start(lua)
     lua.execute("tick(5);tick(65)")
     assert "availability|" + reason in lua.eval("table.concat(logs,';')")
@@ -687,7 +780,7 @@ def test_routine_availability_debug_stays_in_the_log_without_using_screen_budget
         "(function() for _,m in ipairs(messages) do "
         "if m.text:find(quietReason,1,true) then return false end end return true end)()"
     )
-    lua.execute("cap.air=true;cap.active=true;cap.fuel=.1;tick(75)")
+    lua.execute("awacs.radar=true;cap.air=true;cap.active=true;cap.fuel=.1;tick(75)")
     assert "fuel at BINGO reserve (10% fuel, 30% reserve)" in lua.eval(
         "messages[#messages].text"
     )
@@ -697,7 +790,7 @@ def test_routine_availability_debug_stays_in_the_log_without_using_screen_budget
 def test_authority_debug_is_log_only_even_if_a_caller_requests_screen_output() -> None:
     lua = runtime()
     lua.execute(
-        "cfg.options.debug=true;cfg.options.reports=false;cfg.options.red=false"
+        "cfg.options.debug=true;cfg.options.debugAvailability=true;cfg.options.reports=false;cfg.options.red=false"
     )
     capture_debug_io(lua)
     lua.execute("""
@@ -919,3 +1012,40 @@ def test_mission_end_cleans_up_and_invalidates_outstanding_leases() -> None:
     assert lua.eval("EscalationIMAC.instance.active") is False
     assert lua.eval("EscalationIMAC.shouldStop('CAP',1)") is True
     assert lua.eval("#groups.CAP.rtbs") == 0
+
+
+@pytest.mark.parametrize("debug", [False, True])
+@pytest.mark.parametrize(
+    "enabled",
+    [None, "debugAvailability", "debugOrbit", "debugSamAvoid", "debugEvade"],
+)
+def test_routine_debug_categories_are_independent(
+    debug: bool, enabled: str | None
+) -> None:
+    lua = runtime()
+    options = lua.globals().cfg.options
+    options.debug = debug
+    options.debugOpfor = True
+    if enabled:
+        options[enabled] = True
+    capture_debug_io(lua)
+    lua.execute("""
+        testIO.debug(1,'AVAIL','availability','fuel at reserve')
+        testIO.debug(1,'HOLD','active','hold; waypoint=2; fuel=90%',nil,'hold')
+        testIO.debug(1,'SAM','active','samAvoid; waypoint=3; fuel=90%',nil,'samAvoid')
+        testIO.debug(1,'EVADE','active','evade; waypoint=4; fuel=90%',nil,'evade')
+        testIO.debug(1,'EVADE','order','evade; safe orbit',nil,'evade')
+        testIO.debug(1,'CAP','order','intercept; target group=4',nil,'intercept')
+        testIO.report({kind='evade',time=0,side=1,group='EVADE',reason='new evasion'})
+    """)
+    log = lua.eval("table.concat(logs,';')")
+    assert "IMAC|evade|" in log and "new evasion" in log
+    for flag, detail in [
+        ("debugAvailability", "|availability|fuel at reserve"),
+        ("debugOrbit", "|active|hold; waypoint="),
+        ("debugSamAvoid", "|active|samAvoid; waypoint="),
+        ("debugEvade", "|active|evade; waypoint="),
+        ("debugEvade", "|order|evade; safe orbit"),
+    ]:
+        assert (detail in log) is (debug and enabled == flag)
+    assert ("|order|intercept;" in log) is debug
