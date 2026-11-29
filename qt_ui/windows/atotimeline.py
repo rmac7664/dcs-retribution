@@ -413,10 +413,10 @@ class TimelineCanvas(QWidget):
                 self,
             )
             return
-        if row.package.auto_asap or row.package.auto_coordinated:
+        if row.package.auto_asap:
             QToolTip.showText(
                 event.globalPosition().toPoint(),
-                "This package's time is automatic (ASAP or coordinated). "
+                "This package's time is automatic (ASAP). "
                 "Dragging it switches that off.",
                 self,
             )
@@ -567,10 +567,8 @@ class AtoTimelineWindow(QDialog):
         model = self.game_model.ato_model.find_matching_package_model(package)  # type: ignore[arg-type]
         if model is None:
             return
-        # A time set by hand replaces ASAP and coordinated timing, as in the
-        # package dialog.
+        # A time set by hand replaces ASAP timing, as in the package dialog.
         package_ = model.package
-        package_.auto_coordinated = False
         model.set_asap(False)
         model.set_tot(tot)
         model.push_tot_if_unreachable()

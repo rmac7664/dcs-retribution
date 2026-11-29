@@ -49,17 +49,21 @@ class StrikeIngressBuilder(LowLevelAttack, PydcsWaypointBuilder):
         if not self.is_follow_on:
             self.register_special_ingress_points()
 
+    def _layout(self) -> object:
+        """The flight plan's layout, or None for a flight without one."""
+        return getattr(getattr(self.flight, "flight_plan", None), "layout", None)
+
     @property
     def is_follow_on(self) -> bool:
         """True for the ingress of an additional target set, after the first."""
-        layout = self.flight.flight_plan.layout
+        layout = self._layout()
         check = getattr(layout, "is_follow_on", None)
         return bool(check is not None and check(self.waypoint))
 
     @property
     def target_sets(self) -> int:
         """How many target sets this flight attacks, the first one included."""
-        layout = self.flight.flight_plan.layout
+        layout = self._layout()
         sets = getattr(layout, "follow_on_sets", None)
         return 1 if sets is None else 1 + len(sets())
 
@@ -70,7 +74,7 @@ class StrikeIngressBuilder(LowLevelAttack, PydcsWaypointBuilder):
         1 for an ordinary flight and for the last set of a multi-target one, so the
         last target is not attacked with weapons held back for nothing.
         """
-        layout = self.flight.flight_plan.layout
+        layout = self._layout()
         sets = getattr(layout, "follow_on_sets", None)
         if sets is None:
             return 1

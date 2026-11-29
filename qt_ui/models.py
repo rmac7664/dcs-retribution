@@ -250,14 +250,7 @@ class PackageModel(QAbstractListModel):
     def set_asap(self, asap: bool) -> None:
         with _paused(self.game_model):
             self.package.auto_asap = asap
-            if asap:
-                self.package.auto_coordinated = False
             self.update_tot()
-
-    def set_coordinated(self, coordinated: bool) -> None:
-        self.package.auto_coordinated = coordinated
-        if coordinated:
-            self.package.auto_asap = False
         self.update_tot()
 
     def set_additional_targets(self, targets: list[MissionTarget]) -> None:
@@ -285,15 +278,7 @@ class PackageModel(QAbstractListModel):
 
     def update_tot(self) -> None:
         with _paused(self.game_model):
-            if self.package.auto_coordinated and self.package.flights:
-                coalition = self.package.flights[0].coalition
-                apply_tot_mode(
-                    self.package,
-                    coalition.ato.packages,
-                    self.game_model.sim_controller.current_time_in_sim,
-                    coalition.game.settings.desired_player_mission_duration,
-                )
-            elif self.package.auto_asap:
+            if self.package.auto_asap:
                 self.package.set_tot_asap(
                     self.game_model.sim_controller.current_time_in_sim
                 )

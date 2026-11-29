@@ -33,7 +33,8 @@ class LowLevelAttack:
 
     def low_level_attack(self, target: Point) -> Optional[AttackSettings]:
         """Release altitude and attack type for a low-level profile, or None."""
-        layout = self.flight.flight_plan.layout
+        flight = getattr(self, "flight", None)
+        layout = getattr(getattr(flight, "flight_plan", None), "layout", None)
         profile_name = getattr(layout, "attack_profile", None)
         height_ft = getattr(layout, "low_level_height_ft", None)
         if profile_name is None or height_ft is None:
