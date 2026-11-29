@@ -1009,16 +1009,11 @@ class Squadron:
         automatically assigned to it.
         """
         if task.is_afac:
-            from game.ato.afac import enabled
-
-            if not enabled(self.settings):
-                return False
+            return False
         return self.aircraft.capable_of(task)
 
     def can_auto_assign(self, task: FlightType) -> bool:
-        return task in self.auto_assignable_mission_types and (
-            not task.is_afac or self.capable_of(task)
-        )
+        return task in self.auto_assignable_mission_types and not task.is_afac
 
     def can_auto_assign_mission(
         self,

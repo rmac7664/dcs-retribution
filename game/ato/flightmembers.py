@@ -22,7 +22,7 @@ class FlightMembers(IFlightRoster):
 
     @property
     def allow_players(self) -> bool:
-        return not self.flight.flight_type.is_afac
+        return True
 
     @property
     def squadron(self) -> Squadron:
@@ -85,8 +85,6 @@ class FlightMembers(IFlightRoster):
             self.members.append(member)
 
     def set_pilot(self, index: int, pilot: Optional[Pilot]) -> None:
-        if pilot is not None and pilot.player and not self.allow_players:
-            raise ValueError("AFAC missions currently support AI pilots only")
         if pilot is not None:
             self.flight.squadron.claim_pilot(pilot)
         if (current_pilot := self.pilot_at(index)) is not None:

@@ -28,7 +28,6 @@ from game.groundmovement.planning import (
 from game.groundmovement.report import movement_reports
 from game.groundmovement.settings import set_enabled
 from game.point_with_heading import PointWithHeading
-from game.missiongenerator.realisticcasluadata import collect_registry
 from game.missiongenerator.tgogenerator import GroundObjectGenerator
 from game.sim.gameupdateevents import GameUpdateEvents
 from game.server.tgos.models import TgoJs
@@ -449,23 +448,6 @@ def test_exported_miz_keeps_surviving_vehicles_offline_and_redeploys_after_arriv
     assert {u.name for group in deployed for u in group.units} == {
         u.unit_name for u in site.units
     }
-
-
-def test_realistic_cas_does_not_avoid_a_packed_mobile_sam(world: Any) -> None:
-    make_site(world)
-    data: Any = SimpleNamespace(flights=[], jtacs=[])
-    deployed, deployed_map = generate_site(world)
-    before = collect_registry(deployed, data, enabled=True, unit_map=deployed_map)
-    assert before is not None and before["airDefenseThreats"]
-    transit = move(world)
-    moving, moving_map = generate_site(world)
-    registry = collect_registry(moving, data, enabled=True, unit_map=moving_map)
-    assert registry is not None and registry["airDefenseThreats"] == []
-    assert len(registry["afacKnownTargets"]) == 2
-    stop_armor(world.game, transit.order_id, Player.BLUE, GameUpdateEvents())
-    stationary, stationary_map = generate_site(world)
-    after = collect_registry(stationary, data, enabled=True, unit_map=stationary_map)
-    assert after is not None and after["airDefenseThreats"]
 
 
 def test_save_reload_stop_and_second_move_preserve_the_site(world: Any) -> None:

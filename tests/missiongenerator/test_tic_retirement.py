@@ -10,29 +10,7 @@ import pytest
 from game.ground_forces.ai_ground_planner import CombatGroupRole
 from game.ground_forces.combat_stance import CombatStance
 from game.missiongenerator.flotgenerator import FlotGenerator
-from game.plugins import LuaPluginManager
-from game.settings import Settings
 from game.utils import Heading
-
-
-def test_old_campaign_discards_tic_options_without_touching_other_plugins() -> None:
-    settings = object.__new__(Settings)
-    settings.__setstate__(
-        {
-            "plugins": {
-                "tic": True,
-                "tic.boundPause": 7,
-                "tic.stormtrooper": True,
-                "ticking": True,
-                "realisticcas": False,
-            },
-        }
-    )
-    assert not any(k == "tic" or k.startswith("tic.") for k in settings.plugins)
-    assert settings.plugins["ticking"] is True
-    assert settings.plugins["realisticcas"] is False
-    LuaPluginManager.load_settings(settings)
-    assert "tic" not in {p.identifier for p in LuaPluginManager.plugins()}
 
 
 @pytest.mark.parametrize(

@@ -70,16 +70,7 @@ class Flight(
         claim_inv: bool = True,
     ) -> None:
         if flight_type.is_afac:
-            from game.ato.afac import enabled
-
-            if not enabled(squadron.settings) or not squadron.aircraft.capable_of(
-                flight_type
-            ):
-                raise ValueError(
-                    "AFAC requires an eligible aircraft and enabled Realistic CAS AFAC missions"
-                )
-            if roster is not None and roster.player_count:
-                raise ValueError("AFAC missions currently support AI pilots only")
+            raise ValueError("AFAC missions are no longer available")
         self.id = uuid.uuid4()
         self.package = package
         self.coalition = squadron.coalition
@@ -333,8 +324,8 @@ class Flight(
         yield from self.roster.members
 
     def set_flight_type(self, var: FlightType) -> None:
-        if var.is_afac and self.client_count:
-            raise ValueError("AFAC missions currently support AI pilots only")
+        if var.is_afac:
+            raise ValueError("AFAC missions are no longer available")
         self.flight_type = var
 
         # Update _flight_plan_builder so that the builder class remains relevant

@@ -57,8 +57,6 @@ class FlightRoster(IFlightRoster):
             self.pilots.append(pilot)
 
     def set_pilot(self, index: int, pilot: Optional[Pilot]) -> None:
-        if pilot is not None and pilot.player and not self.allow_players:
-            raise ValueError("AFAC missions currently support AI pilots only")
         if pilot is not None:
             self.squadron.claim_pilot(pilot)
         if (current_pilot := self.pilots[index]) is not None:

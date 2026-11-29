@@ -362,18 +362,12 @@ def _threats(generator: Any, result: dict[str, Any]) -> None:
         raise ValueError("IMAC requires UnitMap for coalition-known SAM intelligence")
     disabled = disabled_iads_units(generator.game.theater.iads_network, mapping)
     settings = generator.game.settings
-    fog = settings.plugin_option_or("realisticcas", False)
-    armor = fog and settings.plugin_option_or("realisticcas.includeArmorGroups", False)
     for side_name, side in (("red", 1), ("blue", 2)):
         coalition = generator.mission.coalition.get(side_name)
         if coalition is None:
             continue
         for country in coalition.countries.values():
             for group in country.vehicle_group:
-                hidden = (
-                    fog
-                    and group.name in generator.mission_data.frontline_visibility_groups
-                )
                 for unit in group.units:
                     threat = envelope(unit.type)
                     entry = mapping.theater_objects.get(unit.name)
@@ -396,11 +390,7 @@ def _threats(generator: Any, result: dict[str, Any]) -> None:
                             "radius": reactive.range_m,
                             "ceiling": reactive.ceiling_m,
                         }
-                    concealed = hidden or (
-                        armor
-                        and objective is not None
-                        and objective.category == "armor"
-                    )
+                    concealed = False
                     support = radar_support(unit, group, mapping)
                     if reactive:
                         support = {"needsRadar": False, "radars": []}

@@ -192,7 +192,6 @@ class QFlightCreator(QDialog):
             roster = FlightRoster(
                 squadron,
                 initial_size=self.flight_size_spinner.value(),
-                allow_players=not self.task_selector.currentData().is_afac,
             )
         self.roster_editor = FlightRosterEditor(squadron, roster)
         self.flight_size_spinner.valueChanged.connect(self.roster_editor.resize)
@@ -456,7 +455,6 @@ class QFlightCreator(QDialog):
                 FlightRoster(
                     squadron,
                     self.flight_size_spinner.value(),
-                    allow_players=not self.task_selector.currentData().is_afac,
                 ),
             )
             self.on_departure_changed(squadron.location)
@@ -573,23 +571,6 @@ class QFlightCreator(QDialog):
             f"{squadron.location.name}\n"
             f"{squadron.untasked_aircraft} aircraft available  ·  {role_alignment}"
         )
-        if task.is_afac:
-            from game.dcs.afaccapabilities import capabilities_for
-            from game.missiongenerator.realisticcasluadata import TARGETING_PODS
-            from game.timeofday import TimeOfDay
-
-            profile = capabilities_for(aircraft.dcs_id)
-            thermal = profile is not None and (profile.ir or profile.can_embark_jtac)
-            loadout = self.loadout_selector.currentData()
-            pod = loadout is not None and any(
-                w.clsid in TARGETING_PODS for w in loadout.pylons.values()
-            )
-            if (
-                self.game.conditions.time_of_day is TimeOfDay.Night
-                and not thermal
-                and not pod
-            ):
-                summary += "\nWarning: no thermal night-observation equipment."
         self.selection_summary.setText(summary)
 
 

@@ -1,13 +1,9 @@
 """Transit defense stays opt-in and preserves the remaining native route."""
 
 from pathlib import Path
-from types import SimpleNamespace as NS
-from typing import AbstractSet, Any, cast
-from zipfile import ZipFile
+from typing import AbstractSet, Any
 
-from dcs.lua import dumps, loads
-from dcs.action import DoScript
-from dcs.task import OptAlarmState, OptROE
+from dcs.lua import dumps
 from dcs.vehicles import vehicle_map
 import pytest
 
@@ -17,12 +13,8 @@ from game.groundmovement.samdefense import (
     transit_defense,
     transit_defense_warning,
 )
-from game.groundmovement.planning import armor_movement_options, preview_armor_movement
 from game.groundmovement.settings import set_enabled
-from game.missiongenerator.luagenerator import LuaGenerator
 from game.missiongenerator.samtransitdefense import configure
-from game.missiongenerator.realisticcasluadata import collect_registry
-from game.theater.player import Player
 from tests.test_sam_movement import generate_site, make_site, move
 from tests.test_armor_movement_planning import world  # noqa: F401
 
@@ -77,45 +69,6 @@ def test_validated_profiles_do_not_get_the_rbs98_warning(profile: Any) -> None:
 
 
 @pytest.mark.parametrize(
-    "types", [frozenset({"CH_RBS-98"}), frozenset({"CH_RBS-98", "CH_UndE23"})]
-)
-def test_rbs98_relocates_packed_with_a_nonblocking_warning(
-    world: Any, types: frozenset[str]
-) -> None:
-    site = make_site(world, variants(types))
-    options = armor_movement_options(world.game, site.id, Player.BLUE)
-    assert options.enabled and all(unit.selectable for unit in options.units)
-    warning = transit_defense_warning(types)
-    assert warning is not None and warning in options.warnings
-    preview = preview_armor_movement(
-        world.game,
-        site.id,
-        Player.BLUE,
-        [unit.id for unit in site.units],
-        world.destination,
-    )
-    assert warning in preview.warnings
-    move(world)
-    mission, mapping = generate_site(world)
-    assert configure(mission, mapping) == []
-    group = mission.country("USA").vehicle_group[0]
-    assert {unit.type for unit in group.units} == types
-    assert len(group.points) >= 2
-    assert any(
-        isinstance(task, OptAlarmState) and task.value == 1  # GREEN
-        for task in group.points[0].tasks
-    )
-    assert any(
-        isinstance(task, OptROE) and task.value == OptROE.Values.WeaponHold
-        for task in group.points[0].tasks
-    )
-    registry = collect_registry(
-        mission, cast(Any, NS(flights=[], jtacs=[])), enabled=True, unit_map=mapping
-    )
-    assert registry is not None and registry["airDefenseThreats"] == []
-
-
-@pytest.mark.parametrize(
     "unit_type,range_m,ceiling_m,min_range_m",
     [
         ("ZSU_57_2", 7000, 4000, 0),
@@ -149,56 +102,6 @@ def test_additional_reviewed_profiles_preserve_weapon_bounds(
     assert profile.range_m == range_m
     assert profile.ceiling_m == ceiling_m
     assert profile.min_range_m == min_range_m
-
-
-@pytest.mark.parametrize("profile", PROFILES)
-def test_exported_registry_and_trigger_preserve_route(
-    world: Any, tmp_path: Path, profile: Any
-) -> None:
-    make_site(world, variants(profile.types))
-    move(world)
-    mission, mapping = generate_site(world)
-    registry = collect_registry(
-        mission, cast(Any, NS(flights=[], jtacs=[])), enabled=True, unit_map=mapping
-    )
-    assert registry is not None and registry["airDefenseThreats"]
-    for threat in registry["airDefenseThreats"]:
-        assert threat["transitDefense"] is True and "initialPoint" not in threat
-    generator = LuaGenerator(world.game, mission, cast(Any, NS()), mapping)
-    generator._inject_sam_transit_defense()
-    trigger = mission.triggerrules.triggers[-1]
-    path = tmp_path / "transit-defense.miz"
-    mission.save(path)
-    with ZipFile(path) as archive:
-        data = loads(archive.read("mission").decode())["mission"]
-        assert any(n.endswith("sam_transit_defense.lua") for n in archive.namelist())
-    preamble = cast(DoScript, trigger.actions[0]).text.id
-    rows = loads(preamble)["ESCALATION_SAM_TRANSIT_CONFIG"]
-    row = rows[1]
-    assert row["range"] == profile.range_m
-    assert row.get("ceiling") == profile.ceiling_m
-    assert row["minRange"] == profile.min_range_m
-    assert len(row["units"]) == len(profile.types)
-    assert len(row["route"]) >= 2
-    for index, point in row["route"].items():
-        scripts = [
-            t["params"]["action"]
-            for t in point["task"]["params"]["tasks"].values()
-            if t["id"] == "WrappedAction"
-        ]
-        assert any(
-            a["id"] == "Script" and f",{index})" in a["params"]["command"]
-            for a in scripts
-        )
-    assert data["trigrules"]
-    lua = pytest.importorskip("lupa.lua51").LuaRuntime()
-    lua.execute(preamble)
-    assert lua.eval("#ESCALATION_SAM_TRANSIT_CONFIG") == 1
-    for point in row["route"].values():
-        for task in point["task"]["params"]["tasks"].values():
-            action = task.get("params", {}).get("action", {})
-            if action.get("id") == "Script":
-                lua.compile(action["params"]["command"])
 
 
 def test_no_runtime_for_paused_unknown_or_loaded_batteries(world: Any) -> None:

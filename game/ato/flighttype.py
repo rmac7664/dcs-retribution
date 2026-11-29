@@ -59,6 +59,7 @@ class FlightType(Enum):
     AIR_ASSAULT = "Air Assault"
     SEAD_SWEEP = "SEAD Sweep"  # Reintroduce legacy "engage-whatever-you-can-find" SEAD
     ARMED_RECON = "Armed Recon"
+    # No longer planned: kept only so campaigns saved with them still load.
     AFAC_AREA = "AFAC — Area"
     AFAC_FRONTLINE = "AFAC — Frontline"
     RECOVERY = "Recovery"

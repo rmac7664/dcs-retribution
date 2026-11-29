@@ -62,8 +62,6 @@ GROUND_SUPPORT = frozenset(
     {
         FlightType.CAS,
         FlightType.AIR_ASSAULT,
-        FlightType.AFAC_AREA,
-        FlightType.AFAC_FRONTLINE,
     }
 )
 

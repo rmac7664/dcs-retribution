@@ -17,7 +17,6 @@ from game import Game, persistency
 from game.ato.closestairfields import ObjectiveDistanceCache
 from game.ato.flighttype import FlightType
 from game.campaignloader.campaign import Campaign
-from game.dcs.afaccapabilities import capabilities_for
 from game.factions import Faction
 from game.naming import namegen
 from game.settings import Settings
@@ -455,21 +454,6 @@ def test_each_side_can_supply_its_ground_front_from_a_factory(generated: Game) -
     assert heliport.is_isolated
 
 
-def test_both_sides_have_transport_and_afac_capable_squadrons(generated: Game) -> None:
-    for coalition in (generated.blue, generated.red):
-        squadrons = list(coalition.air_wing.iter_squadrons())
-        for task in (
-            FlightType.TRANSPORT,
-            FlightType.AIR_ASSAULT,
-            FlightType.AFAC_AREA,
-            FlightType.AFAC_FRONTLINE,
-        ):
-            assert any(s.aircraft.capable_of(task) for s in squadrons), (
-                coalition.player,
-                task,
-            )
-
-
 def test_support_and_air_assault_are_not_missing_or_assigned_to_combat(
     generated: Game,
 ) -> None:
@@ -491,45 +475,6 @@ def test_support_and_air_assault_are_not_missing_or_assigned_to_combat(
         if assault[0].aircraft.capable_of(FlightType.TRANSPORT):
             expected.add(FlightType.TRANSPORT)
         assert assault[0].auto_assignable_mission_types == expected
-
-
-def test_dedicated_afacs_have_thermal_designators_and_both_patrol_modes(
-    generated: Game,
-) -> None:
-    for coalition, aircraft in (
-        (generated.blue, "MQ-9 Reaper"),
-        (generated.red, "WingLoong-I"),
-    ):
-        squadrons = [
-            s
-            for s in coalition.air_wing.iter_squadrons()
-            if s.primary_task is FlightType.AFAC_AREA
-        ]
-        assert len(squadrons) == 2
-        assert len({s.location for s in squadrons}) == 2
-        for squadron in squadrons:
-            assert squadron.aircraft.variant_id == aircraft
-            assert squadron.max_size == 2
-            profile = capabilities_for(squadron.aircraft.dcs_id)
-            assert profile is not None
-            assert profile.eo and profile.ir and profile.laser and profile.ir_pointer
-            assert profile.remote_operator
-            tasks = {FlightType.AFAC_AREA, FlightType.AFAC_FRONTLINE}
-            with pytest.MonkeyPatch.context() as patch:
-                patch.setitem(generated.settings.plugins, "realisticcas", True)
-                patch.setitem(
-                    generated.settings.plugins, "realisticcas.afacEnabled", True
-                )
-                patch.setattr(
-                    squadron,
-                    "auto_assignable_mission_types",
-                    squadron.auto_assignable_mission_types,
-                )
-                squadron.set_auto_assignable_mission_types(tasks)
-                assert squadron.auto_assignable_mission_types == tasks
-                assert all(squadron.can_auto_assign(task) for task in tasks)
-                patch.setitem(generated.settings.plugins, "realisticcas", False)
-                assert not any(squadron.can_auto_assign(task) for task in tasks)
 
 
 def test_authored_force_caps_limit_stealth_and_retain_red_modern_fighters(

@@ -55,7 +55,6 @@ from .aircraft.aircraftpainter import AircraftPainterJtac
 from .frontlineconflictdescription import FrontLineConflictDescription
 from .groundforcepainter import GroundForcePainter
 from .missiondata import JtacInfo, MissionData, FrontlineUnitGroupsInfo
-from .realisticcascampaign import suppress_legacy_jtac
 from ..ato import FlightType
 
 if TYPE_CHECKING:
@@ -155,11 +154,7 @@ class FlotGenerator:
         self.gen_manpad_teams(enemy_groups, Player.RED)
 
         # Add JTAC
-        if (
-            self.game.settings.use_jtac
-            and self.game.blue.faction.has_jtac
-            and not suppress_legacy_jtac(LuaPluginManager.plugins())
-        ):
+        if self.game.settings.use_jtac and self.game.blue.faction.has_jtac:
             freq = self.radio_registry.alloc_uhf()
             # If the option fc3LaserCode is enabled, force all JTAC
             # laser codes to 1113 to allow lasing for Su-25 Frogfoots and A-10A Warthogs.

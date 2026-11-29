@@ -366,11 +366,7 @@ class PilotControls(QWidget):
 
     def on_pilot_changed(self, index: int) -> None:
         pilot = self.selector.itemData(index)
-        self.player_checkbox.setToolTip(
-            "Checked if this pilot is a player."
-            if self._players_allowed
-            else "AFAC missions currently support AI pilots only."
-        )
+        self.player_checkbox.setToolTip("Checked if this pilot is a player.")
         self.player_checkbox.blockSignals(True)
         try:
             if (

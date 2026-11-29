@@ -27,7 +27,6 @@ from .cruisemissileluadata import populate_cruise_missiles_lua
 from .gpsjammingluadata import populate_gps_jamming_lua
 from .navalmagazineluadata import populate_naval_magazines_lua
 from .missiondata import MissionData
-from .realisticcascampaign import prepare_campaign, inject_campaign
 from . import flightoutcomes, imac
 
 if TYPE_CHECKING:
@@ -50,8 +49,6 @@ class LuaGenerator:
         self.plugin_scripts: list[str] = []
 
     def generate(self) -> None:
-        # Same plugin-manager settings as injection; preflight before adding Lua.
-        realistic_cas = prepare_campaign(self, LuaPluginManager.plugins())
         imac_options = imac.options(self.game.settings)
         existing_start_triggers = [
             x for x in self.mission.triggerrules.triggers if isinstance(x, TriggerStart)
@@ -69,7 +66,6 @@ class LuaGenerator:
         self._seed_persistent_damage()
         self._inject_barcap_refuelling()
         self._inject_sam_transit_defense()
-        inject_campaign(self, realistic_cas)
         flightoutcomes.inject(self)
         imac.inject(self, imac.configure(self, imac_options))
         for t in existing_start_triggers:

@@ -130,18 +130,6 @@ class WaypointGenerator:
         for idx, point in enumerate(filtered_points):
             generated.append((point, self.builder_for_waypoint(point).build()))
 
-        from game.missiongenerator.aircraft.searchpattern import add_search_pattern
-
-        if not self.flight.client_count and self.flight.flight_type in (
-            FlightType.CAS,
-            FlightType.ARMED_RECON,
-        ):
-            add_search_pattern(self.flight, self.group, self.time, generated)
-        if self.flight.flight_type is FlightType.AFAC_FRONTLINE:
-            from .afac import add_frontline_search_loop
-
-            add_frontline_search_loop(self.flight, self.group)
-
         configure_wait(self.flight, self.group, generated)
         mark_return(self.flight, generated)
         self._resolve_locked_speed_time_conflicts()
@@ -216,20 +204,6 @@ class WaypointGenerator:
                 eta_locked_after = True
 
     def builder_for_waypoint(self, waypoint: FlightWaypoint) -> PydcsWaypointBuilder:
-        if (
-            self.flight.flight_type.is_afac
-            and waypoint is self.flight.flight_plan.layout.patrol_start
-        ):
-            from .afac import AfacSearchBuilder
-
-            return AfacSearchBuilder(
-                waypoint,
-                self.group,
-                self.flight,
-                self.mission,
-                self.time,
-                self.mission_data,
-            )
         builders = {
             FlightWaypointType.CARGO_STOP: CargoStopBuilder,
             FlightWaypointType.DROPOFF_ZONE: LandingZoneBuilder,

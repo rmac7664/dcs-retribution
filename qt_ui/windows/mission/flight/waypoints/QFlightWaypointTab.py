@@ -177,10 +177,7 @@ class QFlightWaypointTab(QFrame):
         self.recreate_selector = QComboBox()
         for task in self.package.target.mission_types(for_player=Player.BLUE):
             if task.is_afac:
-                from game.ato.afac import enabled
-
-                if not enabled(self.game.settings):
-                    continue
+                continue
             if task == FlightType.AIR_ASSAULT and not self.game.settings.plugin_option(
                 "ctld"
             ):
@@ -434,13 +431,6 @@ class QFlightWaypointTab(QFrame):
             self.flight.degrade_to_custom_flight_plan()
 
     def confirm_recreate(self, task: FlightType) -> None:
-        if task.is_afac and self.flight.client_count:
-            QMessageBox.information(
-                self,
-                "AI pilots only",
-                "Replace player pilots before changing this flight to an AFAC mission.",
-            )
-            return
         result = QMessageBox.question(
             self,
             "Regenerate flight?",

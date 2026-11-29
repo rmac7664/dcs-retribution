@@ -8,7 +8,7 @@ from dcs import Mission
 from dcs.mapping import Point
 
 from game.ato.flightplans import refueledit
-from game.ato.flightplans.afac import AfacFlightPlan
+from game.ato.flightplans.barcap import BarCapFlightPlan
 from game.ato.flightplans.patrolling import PatrollingLayout
 from game.ato.flightplans.refuelneed import (
     needs_refuelling,
@@ -51,10 +51,10 @@ def flight(monkeypatch: pytest.MonkeyPatch) -> Any:
     instance: Any = NS(
         unit_type=NS(dcs_id="A-10C_2"),
         is_helo=False,
-        flight_type=FlightType.AFAC_FRONTLINE,
+        flight_type=FlightType.BARCAP,
         package=NS(refuel_point=Point(10 * 1852, 0, terrain), flights=[]),
     )
-    instance.flight_plan = AfacFlightPlan(instance, layout)
+    instance.flight_plan = BarCapFlightPlan(instance, layout)
     calls = []
 
     class Builder:
