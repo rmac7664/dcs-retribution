@@ -17,7 +17,7 @@ from game.ato.prerequisites import (
     objective_units,
     outcome_flag,
 )
-from game.missiongenerator.realisticcasluadata import lua_literal
+from game.missiongenerator.lualiteral import lua_literal
 
 if TYPE_CHECKING:
     from dcs.point import MovingPoint

@@ -15,7 +15,7 @@ from dcs.triggers import Event, TriggerOnce
 from game.ato import prerequisites
 from game.ato.flightstate import InFlight
 from game.ato.flightwaypointtype import FlightWaypointType
-from game.missiongenerator.realisticcasluadata import lua_literal
+from game.missiongenerator.lualiteral import lua_literal
 from game.utils import meters
 
 if TYPE_CHECKING:
