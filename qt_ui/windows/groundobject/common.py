@@ -22,7 +22,6 @@ from game.theater import (
     ControlPoint,
     TheaterGroundObject,
 )
-from game.theater.iadsnetwork.iadsexplain import LinkTone
 from game.theater.theatergroundobject import (
     BuildingGroundObject,
     AirDefenceKind,
@@ -47,14 +46,6 @@ ALIVE_INK = GREEN
 REPAIRING_INK = AMBER
 DAMAGED_INK = "#FF8C00"
 DESTROYED_INK = RED
-
-#: The fill behind a chip, per tone. Dim enough to sit on a card without shouting.
-TONE_INK = {
-    LinkTone.GOOD: GREEN,
-    LinkTone.WARN: AMBER,
-    LinkTone.BAD: RED,
-    LinkTone.INFO: ACCENT,
-}
 
 
 class HealthBar(QWidget):

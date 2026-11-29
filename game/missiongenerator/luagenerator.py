@@ -471,9 +471,6 @@ class LuaGenerator:
 
         # Generate IADS Lua Item
         iads_object = lua_data.add_item("IADS")
-        iads_object.add_key_value(
-            "automaticTopology", self.game.theater.iads_network.advanced_iads
-        )
         # These should always be created even if they are empty.
         iads_object.get_or_create_item("BLUE")
         iads_object.get_or_create_item("RED")
@@ -486,25 +483,6 @@ class LuaGenerator:
             iads_type = coalition.get_or_create_item(node.iads_role.value)
             iads_element = iads_type.add_item()
             iads_element.add_key_value("dcsGroupName", node.dcs_name)
-            if node.radio_candidates is not None:
-                iads_element.add_key_value("topologyKey", node.topology_key)
-                candidates = iads_element.add_item("radioCandidates")
-                for name, distance in node.radio_candidates:
-                    candidate = candidates.add_item()
-                    candidate.add_key_value("name", name)
-                    candidate.add_key_value("distance", distance)
-            if node.power_only:
-                iads_element.add_key_value("powerOnly", True)
-            if node.static_members:
-                iads_element.add_data_array("staticMembers", node.static_members)
-            if node.independent_comms:
-                iads_element.add_key_value("independentComms", True)
-            if node.requires_power:
-                iads_element.add_key_value("requiresPower", True)
-            if node.local_power_sources:
-                iads_element.add_data_array(
-                    "localPowerSources", node.local_power_sources
-                )
             if node.iads_role in [IadsRole.SAM, IadsRole.SAM_AS_EWR]:
                 # add additional SkynetProperties to SAM Sites
                 for property, value in node.properties.items():

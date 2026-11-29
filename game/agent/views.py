@@ -24,7 +24,6 @@ from game.income import Income
 from game.resale import ground_object_sale_value, resale_value
 from game.health import HealthStatus
 from game.persistentdamage import health_report
-from game.theater.iadsnetwork.iadsstate import IadsStatus
 from game.theater.player import Player
 from game.utils import meters, mps
 
@@ -1095,13 +1094,9 @@ def _build_target(game: Game, tgo, kind: str, task: str) -> TargetView:
         # Alive launchers/radars per type — shows partial battle damage on a SAM site
         # (e.g. TELs killed but the radar still up), not just alive/dead.
         composition = _unit_composition(tgo)
-    # Only when it is news. A planner does not need telling that every SAM on the map
-    # is doing its job, and this list is long.
-    status = _iads_status(game, tgo)
-    notable = status is not None and status.notable
-    iads_state = status.state.value if notable and status is not None else None
-    iads_reason = status.reason if notable and status is not None else None
-    iads_blind = True if status is not None and status.blind else None
+    iads_state: str | None = None
+    iads_reason: str | None = None
+    iads_blind: bool | None = None
     base = getattr(tgo, "control_point", None)
     return TargetView(
         health=HealthStatus(**health_report(tgo.units, game.settings)),
@@ -1168,18 +1163,6 @@ def _rebuild_state(tgo: object) -> RebuildView | None:
         units_repairing=repairing,
         units_alive=alive,
     )
-
-
-def _iads_status(game: Game, tgo: object) -> IadsStatus | None:
-    """What the IADS will do with this site next mission, or None if it is not in one.
-
-    Derived from the network rather than measured: DCS never reports the state back.
-    The network caches the answer for the whole map, so asking per site is cheap.
-    """
-    try:
-        return game.theater.iads_network.state_map.status_for(tgo)  # type: ignore[arg-type]
-    except Exception:
-        return None
 
 
 def _iads_role(tgo) -> str | None:
@@ -2104,13 +2087,9 @@ def build_iads(game: Game, side: str) -> IadsView:
             continue
         depends = [
             str(conn.ground_object.id)
-            for conn in getattr(
-                network, "effective_connections", lambda item: item.connections
-            )(node).values()
+            for conn in node.connections.values()
             if conn.ground_object.id != tgo.id
         ]
-        status = network.state_map.status_for(tgo)
-        notable = status is not None and status.notable
         rebuild = _rebuild_state(tgo)
         nodes.append(
             IadsNodeView(
@@ -2119,9 +2098,6 @@ def build_iads(game: Game, side: str) -> IadsView:
                 role=str(node.group.iads_role.value),
                 alive=node.group.alive_units > 0,
                 depends_on=sorted(set(depends)) or None,
-                state=status.state.value if notable and status is not None else None,
-                state_reason=status.reason if notable and status is not None else None,
-                blind=True if status is not None and status.blind else None,
                 repair_turns=rebuild.turns_remaining if rebuild is not None else None,
             )
         )

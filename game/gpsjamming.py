@@ -237,29 +237,8 @@ def briefed_jammer_areas(game: "Game", viewer: Any) -> list[GpsJammerSite]:
 
 
 def switched_off(game: "Game", tgo: Any) -> bool:
-    """Whether the IADS has this site dark, which for a jammer means no power.
-
-    A jammer wants nothing from the network but electricity, and Skynet refuses to
-    bring an unpowered site up at all, so a dark one is not jamming: bombing the
-    substation beside it is the way to take its bubble away without finding the
-    trucks. The state map already works this out for the map and the site's card;
-    this is the same answer reaching the mission.
-
-    A campaign with no network, or the plugin switched off, has no state to read and
-    the jammer runs on its trucks alone, as it did before there was a network.
-    """
-    from game.theater.iadsnetwork.iadsstate import IadsState
-
-    if not game.settings.plugin_option_or("skynetiads", True):
-        return False
-    network = getattr(game.theater, "iads_network", None)
-    if network is None or not network.nodes:
-        return False
-    status = network.state_map.status_for(tgo)
-    return status is not None and status.state in (
-        IadsState.DARK,
-        IadsState.RELOCATING,
-    )
+    """Whether the jammer is out of action: a site on the move does not jam."""
+    return bool(getattr(tgo, "in_transit", False))
 
 
 def _site_for_tgo(

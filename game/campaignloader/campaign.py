@@ -152,7 +152,9 @@ class Campaign:
 
         # TODO: Move into MizCampaignLoader so this doesn't have unknown initialization
         # in ConflictTheater.
-        t.iads_network = IadsNetwork(advanced_iads)
+        # Load IADS Config from campaign yaml
+        iads_data = self.data.get("iads_config", [])
+        t.iads_network = IadsNetwork(advanced_iads, iads_data)
         return t
 
     def load_air_wing_config(self, theater: ConflictTheater) -> CampaignAirWingConfig:

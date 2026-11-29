@@ -57,7 +57,6 @@ from game.server import EventStream
 from game.sim.gameupdateevents import GameUpdateEvents
 from game.theater import ControlPoint, Player, TheaterGroundObject
 from game.mfd import band_of, is_manpads, is_mobile, shows_on_mfd
-from game.theater.iadsnetwork.iadsexplain import IadsPicture, describe
 from game.theater.theatergroundobject import (
     BuildingGroundObject,
     MissileSiteGroundObject,
@@ -84,7 +83,6 @@ from qt_ui.windows.groundobject.buildingcard import (
 )
 from qt_ui.windows.groundobject.common import Compass, two_tone_button
 from qt_ui.windows.groundobject.header import LocationHeader
-from qt_ui.windows.groundobject.iadscard import IadsCard
 from qt_ui.windows.groundobject.unitcard import UnitCard, price_of, repairable_units
 from qt_ui.windows.pilot.common import (
     ACCENT,
@@ -203,16 +201,13 @@ class QGroundObjectMenu(QDialog):
     def _build(self) -> None:
         self._update_total_value()
         self.cruise_missile_rows = self._magazines()
-        iads = self._iads()
-        self.column.addWidget(LocationHeader(self.ground_object, self.cp, iads))
+        self.column.addWidget(LocationHeader(self.ground_object, self.cp))
 
         body = QVBoxLayout()
         body.setContentsMargins(16, 14, 16, 14)
         body.setSpacing(14)
         if isinstance(self.ground_object, BuildingGroundObject):
             body.addWidget(self._buildings())
-            if iads is not None:
-                body.addWidget(self._iads_card(iads))
             income = self._income()
             if income is not None:
                 body.addWidget(income)
@@ -221,8 +216,6 @@ class QGroundObjectMenu(QDialog):
             transport = self._ground_transport()
             if transport is not None:
                 body.addWidget(transport)
-            if iads is not None:
-                body.addWidget(self._iads_card(iads))
             if self.cruise_missile_rows:
                 body.addWidget(self._cruise_missiles())
             target_card = self._missile_target()
@@ -541,9 +534,6 @@ class QGroundObjectMenu(QDialog):
 
         open_high_command(self.game_model, self.parentWidget(), objective)
 
-    def _iads_card(self, iads: IadsPicture) -> QWidget:
-        return captioned("IADS network", IadsCard(iads, self._open_site))
-
     def _open_site(self, objective: TheaterGroundObject) -> None:
         """Open the location dialog of a site this one is wired to."""
         QGroundObjectMenu(
@@ -851,34 +841,12 @@ class QGroundObjectMenu(QDialog):
 
     # ---------------------------------------------------------------------- data
 
-    def _iads(self) -> Optional[IadsPicture]:
-        if not self.ground_object.is_iads:
-            return None
-        return describe(
-            self.ground_object,
-            self.game.theater.iads_network,
-            awacs=self._awacs_on_station(),
-            friendly=self._friendly,
-            plugin_enabled=bool(
-                self.game.settings.plugin_option_or("skynetiads", True)
-            ),
-        )
-
     def _magazines(self) -> list[tuple[str, int]]:
         """What the launchers here have left. Friendly sites only: what the enemy
         holds in its tubes is not intel one click should hand out."""
         if not self._friendly:
             return []
         return tgo_magazines(self.game, self.ground_object)
-
-    def _awacs_on_station(self) -> list[str]:
-        """The AEW&C flights the owning side has up, which Skynet counts as radars."""
-        names = []
-        for package in self.game.ato_for(player=self.cp.captured).packages:
-            for flight in package.flights:
-                if flight.flight_type is FlightType.AEWC:
-                    names.append(f"{flight.unit_type} from {flight.departure.name}")
-        return names
 
     @property
     def _viewer(self) -> Player:

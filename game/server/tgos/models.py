@@ -22,7 +22,6 @@ from game.missiongenerator.motorpoolpopulator import (
     select_capped,
 )
 from game.server.leaflet import LeafletPoint
-from game.theater.iadsnetwork.iadsstate import IadsState
 from game.theater.theatergroundobject import (
     AirDefenceKind,
     IadsGroundObject,
@@ -34,7 +33,6 @@ from game.theater.theatergroundobject import (
 if TYPE_CHECKING:
     from game import Game
     from game.theater import TheaterGroundObject
-    from game.theater.iadsnetwork.iadsstate import IadsStateMap
 
 
 class AggregateGroundUnitEntry(BaseModel):
@@ -80,9 +78,7 @@ class TgoJs(BaseModel):
     in_transit: bool = False
     movement_destination_label: Optional[str] = None
     destination: Optional[LeafletPoint]
-    # What the IADS will do with this site when the mission starts: "networked",
-    # "autonomous", "relocating" or "dark", or None outside an IADS. Derived
-    # from the network, because DCS never reports it back.
+    # "relocating" while a SAM site is on the move, otherwise None.
     iads_state: Optional[str]
     # Why, in a line, for the tooltip.
     iads_reason: Optional[str]
@@ -146,21 +142,6 @@ class TgoJs(BaseModel):
         return reach.meters if reach is not None else None
 
     @staticmethod
-    def _iads_state_map(tgo: TheaterGroundObject) -> Optional[IadsStateMap]:
-        """The cached IADS state available to both snapshots and event updates.
-
-        Reached through the theater rather than passed in, because single-TGO updates
-        come through the event stream one at a time. The network caches the answer for
-        the whole map and throws it away when anything dies, so asking per site is
-        cheap.
-        """
-        theater = getattr(getattr(tgo, "control_point", None), "theater", None)
-        network = getattr(theater, "iads_network", None)
-        if network is None:
-            return None
-        return network.state_map
-
-    @staticmethod
     def _aggregate_entries(
         counts: dict[GroundUnitType, int],
     ) -> list[AggregateGroundUnitEntry]:
@@ -185,16 +166,7 @@ class TgoJs(BaseModel):
                 category = "aa"
             elif kind is AirDefenceKind.RADAR:
                 category = "ewr"
-        state_map = TgoJs._iads_state_map(tgo)
-        iads = state_map.status_for(tgo) if state_map is not None else None
-        dark = iads is not None and iads.state is IadsState.DARK
-        # A dark network node only controls its own battery. Separate point-defence
-        # and native groups keep their own coverage.
-        groups = [
-            group
-            for group in tgo.groups
-            if state_map is None or not state_map.is_group_dark(group)
-        ]
+        groups = list(tgo.groups)
         # Only include non-zero ranges: a zero-radius circle renders as a stray
         # dot (normally hidden under the unit icon, but visible once the icon is
         # hidden by the destroyed-object layers). Matches ControlPointJs.
@@ -307,18 +279,9 @@ class TgoJs(BaseModel):
             in_transit=getattr(tgo, "in_transit", False),
             movement_destination_label=TgoJs._movement_destination_label(tgo),
             destination=destination,
-            iads_state=iads.state.value if iads is not None else None,
-            iads_reason=(
-                iads.reason
-                + (
-                    " Local point defences remain operational."
-                    if dark and threat_ranges
-                    else ""
-                )
-                if iads is not None
-                else None
-            ),
-            iads_blind=iads is not None and iads.blind,
+            iads_state="relocating" if relocating else None,
+            iads_reason=None,
+            iads_blind=False,
         )
 
     @staticmethod

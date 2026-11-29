@@ -7,37 +7,16 @@ from typing import Any
 
 import pytest
 
-from game.highcommand.campaign import RING_WEIGHT, Task, releases
-from game.mfd import Band
+from game.highcommand.campaign import Task, releases
 from game.theater import Airfield, Fob, Player
-from game.theater.iadsnetwork.iadsstate import IadsState, IadsStatus
 from game.utils import nautical_miles
 from tests.highcommand.stubs import (
     NM,
     armour,
     building,
     campaign,
-    launcher,
-    sam,
     unit,
 )
-
-
-def test_a_switched_off_or_destroyed_site_has_no_ring() -> None:
-    battery = sam("GRUMBLE", 0, [launcher("SAM SA-10 LN", 40)])
-    measured = campaign()
-    status: dict[str, Any] = {"now": None}
-    measured.network = SimpleNamespace(
-        state_map=SimpleNamespace(status_for=lambda tgo: status["now"])
-    )
-
-    ring = measured.ring(battery)
-    assert ring is not None and ring.weight == RING_WEIGHT[Band.LONG]
-    for state in (IadsState.DARK, IadsState.RELOCATING, IadsState.DESTROYED):
-        status["now"] = IadsStatus(state, "", False)
-        assert measured.ring(battery) is None
-    status["now"] = IadsStatus(IadsState.AUTONOMOUS, "", False)
-    assert measured.ring(battery) is not None
 
 
 def _weapon(name: str, reach_nm: float) -> Any:

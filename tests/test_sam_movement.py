@@ -33,7 +33,6 @@ from game.sim.gameupdateevents import GameUpdateEvents
 from game.server.tgos.models import TgoJs
 from game.theater.iadsnetwork.iadsnetwork import IadsNetwork
 from game.theater.iadsnetwork.iadsrole import IadsRole
-from game.theater.iadsnetwork.iadsstate import IadsState
 from game.theater.player import Player
 from game.theater.presetlocation import PresetLocation
 from game.theater.theatergroundobject import EwrGroundObject, SamGroundObject
@@ -269,42 +268,6 @@ def test_unsupported_or_unavailable_battery_cannot_be_partially_relocated(
     assert not site.in_transit
 
 
-@pytest.mark.parametrize("radar", [False, True])
-def test_same_site_and_units_are_offline_in_transit_and_redeploy_on_arrival(
-    world: Any, radar: bool
-) -> None:
-    site = make_site(world, radar=radar)
-    network = world.game.theater.iads_network
-    before_units = list(site.units)
-    before_groups = list(site.groups)
-    assert site.max_detection_range().meters > 0
-    assert network.skynet_nodes(world.game)
-    transit = move(world)
-    assert transit.detachment_id == site.id
-    assert (
-        world.game.ground_movements.orders[transit.order_id].source_kind
-        is MovementSource.SAM
-    )
-    assert list(site.units) == before_units and site.groups == before_groups
-    assert site.in_transit and not site.purchasable and not site.sellable
-    assert site.max_threat_range().meters == site.max_detection_range().meters == 0
-    assert all(
-        unit.detection_range.meters == unit.threat_range.meters == 0
-        for unit in site.units
-    )
-    assert network.skynet_nodes(world.game) == []
-    assert network.state_map.status_for(site).state is IadsState.RELOCATING
-    world.game.turn += 1
-    advance_armor(world.game, GameUpdateEvents())
-    assert transit.finished and not site.in_transit and site.purchasable
-    assert site.position.x == 90 and site.position.y == 10
-    assert all(unit.ground_object is site for unit in site.units)
-    assert list(site.units) == before_units and site.groups == before_groups
-    assert site.max_detection_range().meters > 0 and network.skynet_nodes(world.game)
-    assert network.state_map.status_for(site).state is not IadsState.DARK
-    assert not world.b.base.armor and not world.game.ground_movements.reserved_unit_ids
-
-
 def test_arrival_keeps_multigroup_layout_not_native_convoy_column(world: Any) -> None:
     site = make_site(world, PATRIOT)
     units = list(site.units)
@@ -365,25 +328,6 @@ def test_lost_tractor_also_loses_its_loaded_piece_before_arrival(world: Any) -> 
     assert units[101].alive and units[103].alive
     assert transit.finished and not site.in_transit
     assert movement_reports(world.game, site.id, Player.BLUE)[0].surviving_units == 2
-
-
-def test_total_loss_finishes_order_and_keeps_a_destroyed_rebuildable_site(
-    world: Any,
-) -> None:
-    site = make_site(world)
-    transit = move(world)
-    for unit in site.units:
-        unit.kill(GameUpdateEvents())
-    world.game.turn += 1
-    advance_armor(world.game, GameUpdateEvents())
-    assert (
-        transit.finished and not site.in_transit and site.is_dead and site.purchasable
-    )
-    assert movement_reports(world.game, site.id, Player.BLUE)[0].status == "lost"
-    assert (
-        world.game.theater.iads_network.state_map.status_for(site).state
-        is IadsState.DESTROYED
-    )
 
 
 def test_stale_preview_cannot_dispatch_a_battery_after_tractor_loss(world: Any) -> None:
@@ -503,3 +447,52 @@ def test_reviewed_data_distinguishes_trailers_from_vehicle_weapon_pairs(
         yaml.safe_load(path.read_text(encoding="utf-8"))["ground_mobility"]
     )
     assert mobility.mode is mode and not mobility.can_tow
+
+
+@pytest.mark.parametrize("radar", [False, True])
+def test_same_site_and_units_are_offline_in_transit_and_redeploy_on_arrival(
+    world: Any, radar: bool
+) -> None:
+    site = make_site(world, radar=radar)
+    network = world.game.theater.iads_network
+    before_units = list(site.units)
+    before_groups = list(site.groups)
+    assert site.max_detection_range().meters > 0
+    assert network.skynet_nodes(world.game)
+    transit = move(world)
+    assert transit.detachment_id == site.id
+    assert (
+        world.game.ground_movements.orders[transit.order_id].source_kind
+        is MovementSource.SAM
+    )
+    assert list(site.units) == before_units and site.groups == before_groups
+    assert site.in_transit and not site.purchasable and not site.sellable
+    assert site.max_threat_range().meters == site.max_detection_range().meters == 0
+    assert all(
+        unit.detection_range.meters == unit.threat_range.meters == 0
+        for unit in site.units
+    )
+    assert network.skynet_nodes(world.game) == []
+    world.game.turn += 1
+    advance_armor(world.game, GameUpdateEvents())
+    assert transit.finished and not site.in_transit and site.purchasable
+    assert site.position.x == 90 and site.position.y == 10
+    assert all(unit.ground_object is site for unit in site.units)
+    assert list(site.units) == before_units and site.groups == before_groups
+    assert site.max_detection_range().meters > 0 and network.skynet_nodes(world.game)
+    assert not world.b.base.armor and not world.game.ground_movements.reserved_unit_ids
+
+
+def test_total_loss_finishes_order_and_keeps_a_destroyed_rebuildable_site(
+    world: Any,
+) -> None:
+    site = make_site(world)
+    transit = move(world)
+    for unit in site.units:
+        unit.kill(GameUpdateEvents())
+    world.game.turn += 1
+    advance_armor(world.game, GameUpdateEvents())
+    assert (
+        transit.finished and not site.in_transit and site.is_dead and site.purchasable
+    )
+    assert movement_reports(world.game, site.id, Player.BLUE)[0].status == "lost"

@@ -25,7 +25,7 @@ def test_missile_site_header_names_its_type(missiles: Any, owner: Player) -> Non
     expected = f"MISSILE SITE · {owner.name}"
     assert kind_of(w.site) == "MISSILE SITE"
     assert kind_chip_text(w.site, w.a) == expected
-    header = LocationHeader(w.site, w.a, None)
+    header = LocationHeader(w.site, w.a)
     try:
         texts = [label.text() for label in header.findChildren(QLabel)]
         assert expected in texts

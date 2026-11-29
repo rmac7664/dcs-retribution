@@ -1,11 +1,9 @@
 """Campaign squadron templates size pilots independently of saved squadrons."""
 
-from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
 import pytest
-import yaml
 
 from game.campaignloader.campaignairwingconfig import SquadronConfig
 from game.squadrons.squadron import Squadron
@@ -65,14 +63,3 @@ def test_old_squadron_migration_keeps_its_global_policy() -> None:
     )
     assert squadron.pilot_limit_override is None
     assert squadron.pilot_limit == 30
-
-
-@pytest.mark.parametrize(
-    "path", sorted(Path("resources/campaigns").glob("*.yaml")), ids=lambda p: p.stem
-)
-def test_bundled_templates_declare_capacity_plus_four(path: Path) -> None:
-    data = yaml.safe_load(path.read_text(encoding="utf-8"))
-    for squadrons in data.get("squadrons", {}).values():
-        for squadron in squadrons:
-            if "size" in squadron:
-                assert squadron["pilots"] == squadron["size"] + 4

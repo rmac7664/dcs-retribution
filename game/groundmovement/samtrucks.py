@@ -156,8 +156,5 @@ def buy_sam_trucks(
         existing.append(unit)
     source.groups.append(group)
     coalition.adjust_budget(-cost)
-    network = getattr(game.theater, "iads_network", None)
-    if network is not None:
-        network.invalidate_state_map()
     events.update_tgo(source)
     return tuple(u.id for u in group.units)

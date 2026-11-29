@@ -8,7 +8,6 @@ from PySide6.QtWidgets import QHBoxLayout, QVBoxLayout, QWidget
 
 from game.theater import ControlPoint, TheaterGroundObject
 from game.theater.theatergroundobject import BuildingGroundObject
-from game.theater.iadsnetwork.iadsexplain import IadsPicture
 from qt_ui.widgets.cards import make_transparent
 from qt_ui.windows.groundobject.buildingcard import buildings_of, reward_for
 from qt_ui.windows.groundobject.common import (
@@ -42,7 +41,6 @@ class LocationHeader(QWidget):
         self,
         ground_object: TheaterGroundObject,
         cp: ControlPoint,
-        iads: Optional[IadsPicture] = None,
     ) -> None:
         super().__init__()
         self.setObjectName(f"locationHeader{id(self)}")
@@ -52,7 +50,7 @@ class LocationHeader(QWidget):
         row = QHBoxLayout()
         row.setContentsMargins(16, 12, 16, 12)
         row.setSpacing(12)
-        row.addWidget(self._identity(ground_object, cp, iads), 1)
+        row.addWidget(self._identity(ground_object, cp), 1)
         if isinstance(ground_object, BuildingGroundObject) and reward_for(
             ground_object
         ):
@@ -65,7 +63,6 @@ class LocationHeader(QWidget):
         self,
         ground_object: TheaterGroundObject,
         cp: ControlPoint,
-        iads: Optional[IadsPicture],
     ) -> QWidget:
         holder = QWidget()
         make_transparent(holder)

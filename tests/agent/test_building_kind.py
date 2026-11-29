@@ -52,7 +52,6 @@ def _target(tgo: _Tgo, monkeypatch: Any) -> views.TargetView:
     monkeypatch.setattr(
         views, "DcsPoint", lambda x, y, terrain: SimpleNamespace(latlng=_latlng)
     )
-    monkeypatch.setattr(views, "_iads_status", lambda game, tgo: None)
     return views._build_target(_game(), tgo, "building", "STRIKE")
 
 
@@ -79,7 +78,6 @@ def test_a_sam_is_not_given_a_category(monkeypatch: Any) -> None:
     monkeypatch.setattr(
         views, "DcsPoint", lambda x, y, terrain: SimpleNamespace(latlng=_latlng)
     )
-    monkeypatch.setattr(views, "_iads_status", lambda game, tgo: None)
     view = views._build_target(_game(), _Tgo("MINK", "aa"), "sam", "DEAD")
     assert view.category is None
     assert view.base == "Groom Lake"

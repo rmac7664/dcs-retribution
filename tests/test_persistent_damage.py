@@ -225,7 +225,6 @@ def test_map_and_planner_api_expose_the_same_health(
     from game.server.tgos.models import TgoJs
 
     monkeypatch.setattr(TgoJs, "_jamming_range_of", lambda _: None)
-    monkeypatch.setattr("game.agent.views._iads_status", lambda *args: None)
 
     campaign.units[1].health = 0.5
     site = campaign.sites[1]

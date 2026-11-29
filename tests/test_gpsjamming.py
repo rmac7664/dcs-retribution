@@ -198,52 +198,12 @@ def _game(states: dict[Any, Any], *, nodes: bool = True, plugin: bool = True) ->
     )
 
 
-def _status(state: Any) -> Any:
-    from game.theater.iadsnetwork.iadsstate import IadsStatus
-
-    return IadsStatus(state, "", False)
-
-
-def test_a_jammer_with_no_power_is_switched_off() -> None:
-    """Skynet will not bring an unpowered site up, so its bubble is not there."""
-    from game.gpsjamming import switched_off
-    from game.theater.iadsnetwork.iadsstate import IadsState
-
-    tgo = _Site("CUTTLEFISH")
-    assert switched_off(_game({tgo: _status(IadsState.DARK)}), tgo)
-
-
-def test_a_powered_jammer_keeps_jamming() -> None:
-    from game.gpsjamming import switched_off
-    from game.theater.iadsnetwork.iadsstate import IadsState
-
-    tgo = _Site("CUTTLEFISH")
-    assert not switched_off(_game({tgo: _status(IadsState.NETWORKED)}), tgo)
-
-
-def test_relocating_state_keeps_jamming_suspended() -> None:
-    from game.gpsjamming import switched_off
-    from game.theater.iadsnetwork.iadsstate import IadsState
-
-    tgo = _Site("JAMMER")
-    assert switched_off(_game({tgo: _status(IadsState.RELOCATING)}), tgo)
-
-
 def test_a_campaign_with_no_network_keeps_jamming() -> None:
     """No network means no answer to read, not an answer of "no power"."""
     from game.gpsjamming import switched_off
 
     tgo = _Site("CUTTLEFISH")
     assert not switched_off(_game({}, nodes=False), tgo)
-
-
-def test_skynet_switched_off_keeps_jamming() -> None:
-    from game.gpsjamming import switched_off
-    from game.theater.iadsnetwork.iadsstate import IadsState
-
-    tgo = _Site("CUTTLEFISH")
-    game = _game({tgo: _status(IadsState.DARK)}, plugin=False)
-    assert not switched_off(game, tgo)
 
 
 def test_relocating_jammer_is_offline_even_without_skynet() -> None:
@@ -257,20 +217,3 @@ def test_relocating_jammer_is_offline_even_without_skynet() -> None:
     ]
     assert gps_jammer_sites(game) == []
     assert jamming_reach_for(game, site) is None
-
-
-def test_a_dark_site_reaches_neither_the_mission_nor_the_map() -> None:
-    """The one that matters: the runtime record and the map ring come from here."""
-    from game.gpsjamming import gps_jammer_sites, jamming_reach_for
-    from game.theater.iadsnetwork.iadsstate import IadsState
-
-    dark = _Site("CUTTLEFISH")
-    live = _Site("SPIDER")
-    game = _game({dark: _status(IadsState.DARK), live: _status(IadsState.NETWORKED)})
-    game.theater.controlpoints = [
-        SimpleNamespace(captured=False, ground_objects=[dark, live])
-    ]
-
-    assert [site.name for site in gps_jammer_sites(game)] == ["SPIDER"]
-    assert jamming_reach_for(game, dark) is None
-    assert jamming_reach_for(game, live) is not None

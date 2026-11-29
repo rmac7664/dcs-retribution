@@ -265,7 +265,6 @@ def test_old_game_save_initializes_separate_empty_order_book(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(Game, "on_load", lambda self: None)
-    monkeypatch.setattr(Game, "_retire_frontline_laser_codes", lambda self: None)
     first, second = Game.__new__(Game), Game.__new__(Game)
     for game in (first, second):
         game.__setstate__({"laser_code_registry": object()})
@@ -279,7 +278,6 @@ def test_campaign_pickle_preserves_nonempty_movement_orders(
     units: dict[int, GroundUnitType],
 ) -> None:
     monkeypatch.setattr(Game, "on_load", lambda self: None)
-    monkeypatch.setattr(Game, "_retire_frontline_laser_codes", lambda self: None)
     game = Game.__new__(Game)
     game.__setstate__({"laser_code_registry": object(), "settings": settings})
     order = _plan(game.ground_movements, settings, units, [1])

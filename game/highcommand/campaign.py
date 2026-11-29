@@ -14,7 +14,6 @@ from game.highcommand.approach import Approach, Release, Ring
 from game.income import Income
 from game.mfd import Band, band_of
 from game.theater import Airfield, ControlPoint, Fob, Player
-from game.theater.iadsnetwork.iadsstate import IadsState
 from game.theater.theatergroundobject import (
     MotorpoolGroundObject,
     TheaterGroundObject,
@@ -158,12 +157,7 @@ class Campaign:
         reach = tgo.max_threat_range().meters
         if reach <= 0:
             return None
-        status = self.network.state_map.status_for(tgo)
-        if status is not None and status.state in (
-            IadsState.DARK,
-            IadsState.RELOCATING,
-            IadsState.DESTROYED,
-        ):
+        if getattr(tgo, "in_transit", False):
             return None
         return Ring(
             site=tgo,

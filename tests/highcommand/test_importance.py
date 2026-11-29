@@ -14,7 +14,6 @@ from game.highcommand.campaign import RING_WEIGHT, Task
 from game.highcommand.importance import (
     AIRCRAFT_SHARE,
     COVER_SHARE,
-    DARK_SHARE,
     FRONT_FACTOR,
     GARRISON_SHARE,
     INCOME_TURNS,
@@ -29,9 +28,6 @@ from game.highcommand.importance import (
 from game.highcommand.objectives import Effort, Objective
 from game.mfd import Band
 from game.theater import Player
-from game.theater.iadsnetwork.iadsnetwork import IadsNetworkNode
-from game.theater.iadsnetwork.iadsrole import IadsRole
-from game.theater.iadsnetwork.iadsstate import IadsStateMap
 from game.theater.theatergroundobject import BuildingGroundObject
 from tests.highcommand.stubs import (
     NM,
@@ -223,30 +219,6 @@ def test_a_lone_short_range_ring_covers_less_than_a_long_range_one() -> None:
     (reason,) = worth.shared(objectives)["GUNS"]
 
     assert reason.worth == COVER_SHARE * 100 * RING_WEIGHT[Band.SHORT] / 4
-
-
-def test_what_a_substation_powers_goes_dark_without_it() -> None:
-    power = building("SUBSTATION", "power", 0, standing=1, role=IadsRole.POWER_SOURCE)
-    battery = sam(
-        "BADGER", 20, [launcher("SAM SA-10 LN", 40, price=0)], role=IadsRole.SAM
-    )
-    node = IadsNetworkNode(battery.groups[0])
-    node.add_connection_for_group(power.groups[0])
-    network: Any = SimpleNamespace(nodes=[node])
-    network.state_map = IadsStateMap(network)
-    objectives = [_objective(power, 15), _objective(battery, 300)]
-
-    shared = Worth(campaign(network=network)).shared(objectives)
-
-    assert shared["SUBSTATION"] == [
-        Reason(
-            "network",
-            DARK_SHARE * 300,
-            "Powers the air defence site BADGER, which goes dark without it.",
-        )
-    ]
-    # Losing the battery switches nothing else off.
-    assert shared["BADGER"] == []
 
 
 def test_income_with_nothing_to_rebuild_still_says_it_is_lost_income(

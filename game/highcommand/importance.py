@@ -22,14 +22,11 @@ by itself adds up:
 * threat: a share of what it can hit of ours: our base inside a SAM's ring, our ships
   in range of a coastal battery, our sites in range of a missile site.
 
-Two more come from what it does for the rest, and are worked out after, from what the
+One more comes from what it does for the rest, and is worked out after, from what the
 rest is worth by itself:
 
 * cover: a share of what its ring protects, split with the other rings over the same
   objective by what each weighs there; GPS jamming the same way over what it jams.
-* network: what destroying it would do to the air defence network, worked out by the
-  rules that decide each site's state. Each site left to fight alone counts for a
-  share of its whole worth, and each switched off for more.
 
 Importance, from 1 to 5, is where the total falls among all of the enemy's objectives,
 in fifths, the same as difficulty.
@@ -62,7 +59,6 @@ from game.highcommand.wording import (
 )
 from game.mfd import Band
 from game.theater import Airfield, ControlPoint
-from game.theater.iadsnetwork.iadsstate import IadsState, IadsStateMap
 from game.theater.theatergroundobject import (
     AirDefenceKind,
     BuildingGroundObject,
@@ -125,17 +121,12 @@ FULL_COVER = RING_WEIGHT[Band.LONG]
 #: than a ring's: it only stops the weapons that steer by GPS.
 JAMMING_SHARE = 0.1
 
-#: The share of a site's worth an objective holds up by keeping it in the network,
-#: and by keeping it switched on.
-AUTONOMOUS_SHARE = 0.25
-DARK_SHARE = 0.5
-
 #: A covered objective adding less than this share of what the first one adds is not
 #: named in the line.
 NAMED_SHARE = 0.05
 
 #: The reasons that come from what an objective does for the rest.
-SHARED = frozenset({"cover", "jamming", "network"})
+SHARED = frozenset({"cover", "jamming"})
 
 
 @dataclass(frozen=True)
@@ -143,7 +134,7 @@ class Reason:
     """One thing that makes an objective worth attacking."""
 
     #: One of rebuild, income, front, aircraft, runway, capture, reserve, garrison,
-    #: threat, cover, jamming and network.
+    #: threat, cover or jamming.
     kind: str
     #: In millions.
     worth: float
@@ -446,19 +437,13 @@ class Worth:
     # -------------------------------------------------------- for the rest
 
     def shared(self, objectives: Sequence[Objective]) -> dict[str, list[Reason]]:
-        """What each objective does for the rest: the cover it gives, the GPS it jams,
-        and what it holds up in the air defence network."""
+        """What each objective does for the rest: the cover it gives and the GPS it
+        jams."""
         own = {o.name: own_worth(o) for o in objectives}
         found: dict[str, list[Reason]] = defaultdict(list)
         for name, reason in self._cover(objectives, own):
             found[name].append(reason)
         for name, reason in self._jamming(objectives, own):
-            found[name].append(reason)
-        whole = {
-            o.name: own[o.name] + sum(r.worth for r in found[o.name])
-            for o in objectives
-        }
-        for name, reason in self._network(objectives, whole):
             found[name].append(reason)
         return found
 
@@ -551,57 +536,6 @@ class Worth:
                 line = f"Jams GPS over {listed(names)}: our GPS weapons miss there."
             yield jammer.name, Reason("jamming", worth, line)
 
-    def _network(
-        self, objectives: Sequence[Objective], whole: dict[str, float]
-    ) -> Iterable[tuple[str, Reason]]:
-        campaign = self.campaign
-        if not campaign.skynet:
-            return
-        network = campaign.network
-        now = network.state_map
-        by_name = {o.name: o for o in objectives}
-        enemy_sites = [
-            (tgo, status)
-            for tgo, status in now
-            if tgo.control_point.captured == campaign.enemy
-        ]
-        # Every ground object the network knows, as a site or as what one hangs on.
-        in_network = {node.group.ground_object for node in network.nodes} | {
-            group.ground_object
-            for node in network.nodes
-            for group in node.connections.values()
-        }
-        for o in objectives:
-            tgos = [t for t in ground_objects(o) if t in in_network]
-            if not tgos:
-                continue
-            what_if = IadsStateMap(network, destroyed=tgos)
-            dark: dict[str, float] = {}
-            loose: dict[str, float] = {}
-            for tgo, before in enemy_sites:
-                site = by_name.get(tgo.name)
-                after = what_if.status_for(tgo)
-                if site is None or site is o or after is None:
-                    continue
-                if after.state is IadsState.DARK and before.state not in (
-                    IadsState.DARK,
-                    IadsState.RELOCATING,
-                    IadsState.DESTROYED,
-                ):
-                    dark[site.name] = whole[site.name]
-                elif (
-                    after.state is IadsState.AUTONOMOUS
-                    and before.state is IadsState.NETWORKED
-                ):
-                    loose[site.name] = whole[site.name]
-            for name in dark:
-                loose.pop(name, None)
-            worth = DARK_SHARE * sum(dark.values()) + AUTONOMOUS_SHARE * sum(
-                loose.values()
-            )
-            if worth > 0:
-                yield o.name, Reason("network", worth, _network_line(o, dark, loose))
-
 
 # ------------------------------------------------------------------- helpers
 
@@ -692,24 +626,3 @@ def _cover_line(coverer: Objective, credits: Sequence[tuple[float, Objective]]) 
 def ground_objects(objective: Objective) -> list[TheaterGroundObject]:
     """The objective's ground objects; none for a base."""
     return [t for t in objective.targets if isinstance(t, TheaterGroundObject)]
-
-
-def _network_line(
-    objective: Objective, dark: dict[str, float], loose: dict[str, float]
-) -> str:
-    def ranked(found: dict[str, float]) -> list[str]:
-        return sorted(found, key=lambda name: (-found[name], name))
-
-    if dark:
-        held = sites(ranked(dark), "go dark", "goes dark")
-    else:
-        held = sites(ranked(loose), "fight alone", "fights alone")
-    tgo = objective.targets[0]
-    category = getattr(tgo, "category", "")
-    if category == "power":
-        return f"Powers {held}."
-    if category == "comms":
-        return f"Connects {held}."
-    if category == "commandcenter":
-        return f"Directs {held}."
-    return f"Early warning for {held}."
