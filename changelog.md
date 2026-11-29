@@ -1,7 +1,7 @@
 ﻿# Escalation v1.0.0
 
 ## Features/Improvements
-<<<<<<< HEAD
+* **[General]** Remove Live Pilots, the reworked IADS, and Realistic CAS with its AI AFAC missions; Retribution's pilot levelling, IADS, Skynet plugin, campaign files and JTACs return.
 * **[AI Commander]** Optional BLUFOR AI: an external LLM plans blue's whole air tasking, including player flights (`player_seats`), and manages blue's budget through its own connection link; each side's link only ever reads and commands that side.
 * **[Flight Plans]** Per-flight attack profiles for strike, BAI, OCA/Runway, OCA/Aircraft and DEAD (anti-ship flights fly the route low only): low-level sled, pop-up dive and loft (player flights; AI flights fly the sled), with a pull-up or pop-up point for every target set. Low legs are flown above the ground at a height raised for rough terrain, and release altitudes are set from the target's ground elevation.
 * **[Performance]** Optional limit on AI aircraft per side: after planning, the lowest-priority packages are cut until each side is under its limit, and the OPFOR AI commander is held to red's limit.
@@ -10,15 +10,10 @@
 * **[Planning]** Desired weapon effects: enemy ground objects list the weapons needed to destroy them, the additional targets window compares what the strike flights carry with what the targets need, and the strike kneeboard page gains a DWE column. Figures come from `resources/weaponeering.yaml` and can be edited there.
 * **[Flight Plans]** Optional additional targets for strike packages: strike flights attack each target in order before returning, sharing their weapons between them, with escorts staying on. Set from "Additional targets" in the package window.
 * **[High Command]** Squadron tickets grant six aircraft or two bombers for one to three turns by request priority.
-* **[Realistic CAS]** JTACs complete a search lap before marking targets.
-* **[Realistic CAS]** AI JTACs orbit marked targets for a configurable time or until destroyed.
 * **[IMAC]** Make routine debug messages opt-in by category.
 * **[Pilots]** Add an opt-in setting to show pilot names in the Latin alphabet in Escalation and DCS.
 * **[Plugins]** Remove Moose Soundhandler and its sound files.
 * **[Mission Generator]** Integrate GPS Jamming, Mission Log, Ground Movement and IMAC. Remove Carsten’s Arty Spotter.
-* **[Mission Generation]** Retire automatic frontline JTAC drones and CTLD-deployed JTACs.
-=======
->>>>>>> parent of cd06a69c1 (Retire legacy frontline and CTLD JTACs (#749))
 * **[UI]** Name GPS waypoints when saving them from the map or Location dialog.
 * **[UI]** Suggest the campaign name and current date when saving a new campaign for the first time (adapted from RetLab #1387).
 * **[Flight Plans]** Place attack Escort and SEAD Escort holds at ingress instead of near the target, preserving patrol and transport protection.
@@ -27,11 +22,8 @@
 * **[Pilots]** Assign names by drag-and-drop or ordered squadron autofill, with thirteen themed name lists and editable user categories shared across campaigns.
 * **[Mods]** Update Spino's F-15EX to v3.0 with three air-to-air variants, fifteen stations, revised payloads, fuel capacities and radio presets. Blufor Current and WRL - Task Force Blue can field the CFT variant.
 * **[IMAC]** Optional in-mission scripted air coordination with aircraft and cruise-missile interception, returning-fighter tasking, support evasion, DEAD waiting and F10 pause controls for both coalitions.
-* **[IADS]** Rebuild sparse topology with configurable fixed power feeds (default two), automatic radio failover and 35 nm coverage defaults; reduce redundant campaign infrastructure.
 * **[Map]** Add separate Blue/Red visibility filters for destroyed repairable sites, alongside the non-repairable filters.
 * **[Repairs]** Cancel pending building repairs with refunds in the UI and OPFOR REST/MCP; select individual buildings through the API.
-* **[Live Pilots]** Preselect post-debrief leave grants without understaffing squadrons and update projected pilot coverage as grants change.
-* **[Realistic CAS]** AFACs wait in a safe orbit when defences block their work area, recheck access and return at BINGO fuel.
 * **[F10 Map]** Label destroyed objectives, including cleared armor/SAM sites, and retain markers at destroyed building positions.
 * **[Ground Movement]** Relocate whole mobile SAM/radar sites with audited mobility, towing/carrier checks, offline transit, legacy-save compatibility and player/API controls.
 * **[F10 Map]** Include installation types in objective marker labels alongside codenames and allegiance.
@@ -46,9 +38,7 @@
 * **[Ground Forces]** Generate configurable vehicle-based MANPADS teams with rifleman auxiliaries and dispersed placement.
 * **[Units]** Add eight stock CurrentHill ground units from DCS 2.9.31 and missing Iraqi aircraft availability without requiring mod packs (adapted from RetLab #1413).
 * **[High Command]** Balance reward score ranges, limit bomber squadron rewards to two aircraft, avoid redundant support loans, and show difficulty separately from priority.
-* **[Live Pilots]** Share small, configurable morale gains from squadron mates' air and ground victories.
 * **[UI]** Allow missile sites to be disbanded for a refund after campaign start.
-* **[Realistic CAS]** Show discovery times on F10 contact markers.
 * **[UI]** Highlight visible map icons when hovering over Show on map buttons.
 * **[Missiles]** Snap map aimpoints to visible enemy objective icons at any zoom level.
 * **[UI]** Persistent campaign alert bell with counts, actionable notices and turn-by-turn reminders for unresolved problems.
@@ -62,13 +52,9 @@
 * **[Ground Movement]** Reserve groups reached by the front automatically reinforce their own side, closing active movements and keeping surplus in the Motor Pool.
 * **[Ground Movement]** Persistent convoy and armor transport with Motor Pool support, infantry mobility, route previews, dispatch/stop controls, progress and loss tracking, and API commands.
 * **[Ground Movement]** Deploy custom Reserve Armor Groups from base stock to friendly GPS positions, with active defence and persistent movement.
-* **[Realistic CAS]** AI-only AFAC area and frontline missions with skill-based reconnaissance, coordinated laser/IR/smoke marking, threat avoidance, pilot experience and protected UAV operators.
-* **[Realistic CAS]** Progressive ground-target discovery, full-front CAS search patrols and optional F10 contact reports, with terrain, weather, daylight and movement effects.
-* **[Live Pilots]** Per-squadron pilot capacities, reserve slots for new campaign squadrons, bulk roster actions and seniority/cohesion-based crew selection.
 * **[Squadrons]** Add 229 squadron presets and expand 27 with stock DCS liveries, including the Mirage F1CR for French factions (adapted from RetLab #1466).
 * **[UI]** Redesigned Air Wings and Air Wing Configuration with aircraft/base grouping, searchable selectors, squadron cards and task controls.
 * **[Mission Generation]** Date- and latitude-based mission times with local sunrise and sunset in the WEATHER tooltip.
-* **[Live Pilots]** Expanded morale and relationship modelling with configurable bands, recovery, damaged-return penalties and roster indicators.
 * **[Campaign]** Configurable persistent aircraft, ship and building damage, with shared base workshops, mechanic hiring, repair controls and debrief/API reporting.
 * **[High Command]** Objectives and rewards for both sides, with redeemable tickets, aircraft loans, base selection and integrated map and debrief tracking.
 * **[Campaigns]** Improve Gran Polvorin's IADS power and communications coverage; authored infrastructure moves require a new campaign.
@@ -79,7 +65,6 @@
 * **[DTC]** Add Hornet orbit references and radio labels, complete Viper automatic countermeasure tables and reserve its bullseye steerpoint (adapted from RetLab).
 * **[Flight Plans]** Configurable runway/carrier approach alignment and departure holds, with calm-wind runway selection, precise localizer geometry and shorter helicopter distances.
 * **[Payload]** Hide training, smoke, illumination and other non-combat stores by default, with an option to show them.
-* **[Live Pilots]** Configurable rank names and promotion XP thresholds, with updated defaults for new campaigns.
 * **[Mission Log]** Configurable combat commentary with coalition and pilot identification, base capture/loss notices and separate monitoring/interception controls.
 * **[Flight Plans]** Fuel-aware planning with route and refuelling estimates, automatic tanker support and prompts when edits change fuel requirements.
 * **[Planning]** Add optional pre-push and pre-station tanker stops with configurable refuelling time and boom/probe matching (adapted from RetLab).
@@ -97,7 +82,6 @@
 * **[Cheats]** Location Destroy/Revive cheat: a site's window destroys or revives everything there.
 * **[UI]** Interactive flight-plan map editing with role-coloured waypoints, target attack runs, leg distances and context actions.
 * **[Mission Generator]** Blue tanker and AEW&C orbits are drawn on the F10 map, labelled with callsign, type, frequency and TACAN, and each CAP station as a thinner racetrack. (adapted from the RetLab fork)
-* **[Live Pilots]** Detailed pilot records and experience breakdowns covering kills, missions, wounds, aircraft losses and morale.
 * **[Campaign AI]** The auto-planner frags the detectors covering a sector before the SAMs behind them: a DEAD sent at a SAM the network holds dark has nothing to shoot at. The OPFOR briefing carries the same tactic. (adapted from the RetLab fork)
 * **[Mods]** Support for the CurrentHill German Military Assets pack (1.5.0), behind a New Game checkbox: 25 units from the Leopard 2A7V to the Sachsen frigate, with the combat ones in the modern NATO faction. The Patriot KAT1 battery moved here from the USA pack. Two batteries can be generated and bought: Skyshield C-RAM, and FlaRakRad with IRIS-T SLS.
 * **[Mods]** F-22A 2.1.0: the IRST pod moved to station 6 and the combined AMRAAM-plus-pod stores are gone, so every shipped loadout was rebuilt around them. The mod's own smoke, the GBU-32 and the anti-radiation Mako are offered in the pylon editor.
@@ -113,7 +97,6 @@
 * **[UI]** Reliable save-on-exit handling that prompts only for real changes and keeps the campaign open after cancelled or failed saves.
 * **[Map]** Distinct infrastructure icons and search filters for factories, warehouses, fuel depots and oil.
 * **[OPFOR AI]** Expanded API reporting for pilot records and leave, repair progress, factory status, IADS state and air losses.
-* **[Live Pilots]** Optional pilot cheats (Settings, Cheats page): rename, set rank, heal and revive.
 * **[UI]** Command palette: Ctrl+P finds settings, bases, objectives, squadrons, pilots, flights and every command in the menus, and opens what is chosen.
 * **[UI]** A site's window has Show on map, which moves the map to the site without zooming.
 * **[Campaigns]** Battle for Area 51: red's IADS is one network instead of three with its three power stations feeding a single grid, and blue gets the radars, comms towers and power stations it never had.

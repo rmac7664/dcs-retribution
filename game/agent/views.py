@@ -357,18 +357,6 @@ class TargetView(BaseModel):
         # driving/sailing. It is MOVING: plan the intercept along this line, not at pos.
     )
     damage: str | None = None  # 'lightly/heavily damaged' (omitted at full strength)
-    iads_state: str | None = (
-        None  # "autonomous" (cut off from its network: it engages only what its own
-        # radar finds) or "dark" (no power: the radar never comes up, so it will not
-        # shoot at all this mission). OMITTED when the site is working normally, which
-        # is the usual case. iads_reason says why.
-    )
-    iads_reason: str | None = None  # one line: why it is autonomous or dark
-    iads_blind: bool | None = (
-        None  # true when nothing it has left can find a target for itself -- its search
-        # radar is gone. A networked site can still be handed targets; an autonomous
-        # blind one is harmless until repaired. Omitted when false.
-    )
 
 
 class ThreatView(BaseModel):
@@ -381,13 +369,6 @@ class ThreatView(BaseModel):
     kind: str  # sam / ship (ships project naval-SAM umbrellas — SM-6 etc.)
     threat_nm: int  # umbrella radius (nm): your flights are engaged within it
     pos: list[float]  # [lat, lng]
-    iads_state: str | None = (
-        None  # "autonomous" or "dark" -- this umbrella is not what its radius says. A
-        # dark site does not shoot this mission at all; an autonomous one engages only
-        # what its own radar finds. Omitted when the site is working normally.
-    )
-    iads_reason: str | None = None  # one line: why
-    iads_blind: bool | None = None  # nothing left that can find a target for itself
 
 
 class IadsNodeView(BaseModel):
@@ -401,17 +382,6 @@ class IadsNodeView(BaseModel):
         None  # ids of the sites feeding this one (power, comms, command). Kill one of
         # these and this node goes down without touching the node itself — that is the
         # whole point of striking the network instead of the launchers.
-    )
-    state: str | None = (
-        None  # what this site will actually do next mission: "autonomous" (cut off from
-        # the network, engaging only what its own radar finds) or "dark" (no power, so
-        # the radar never comes up and it does not shoot at all). OMITTED when the site
-        # is networked and working, which is the usual case -- so a node WITH a state is
-        # a node whose dependencies you have already broken.
-    )
-    state_reason: str | None = None  # one line: which dependency did it
-    blind: bool | None = (
-        None  # nothing left that can find a target for itself. Omitted when false.
     )
     repair_turns: int | None = (
         None  # turns until the work on this site finishes. Present whenever ANYTHING
@@ -546,24 +516,6 @@ class TurnForcesView(BaseModel):
     )
 
 
-class LeaveRequestView(BaseModel):
-    """A pilot asking for a rest, and what saying yes would cost you.
-
-    Answer with ``answer_leave_request``. Saying nothing is saying no, and a refusal
-    costs him morale -- so is worth doing on purpose rather than by omission.
-    """
-
-    squadron_id: str  # pass this back to answer_leave_request
-    squadron: str
-    pilot_name: str  # and this
-    rank: str
-    morale: int  # -30 to 100; below zero is Broken and takes turns to climb out of
-    state: str  # the word for it: Shaken, Shattered, Broken...
-    asked_turns: int  # what HE asked for; you may grant fewer
-    spare_pilots: int  # pilots still available in his squadron if you say yes
-    aircraft: int  # airframes it owns -- fewer spare pilots than these means idle jets
-
-
 class ReserveArmorGroupView(BaseModel):
     id: str
     name: str
@@ -633,10 +585,6 @@ class TurnContextView(BaseModel):
     ai_aircraft_planned: int | None = (
         None  # AI aircraft in your packages now, counted against `ai_aircraft_limit`
     )
-    leave_requests: list[LeaveRequestView] = (
-        []
-    )  # pilots asking for leave this turn; empty most turns. Answer them with
-    # answer_leave_request -- ignoring one refuses it, and a refusal costs him morale.
 
 
 class SettingsView(BaseModel):
@@ -1094,9 +1042,6 @@ def _build_target(game: Game, tgo, kind: str, task: str) -> TargetView:
         # Alive launchers/radars per type — shows partial battle damage on a SAM site
         # (e.g. TELs killed but the radar still up), not just alive/dead.
         composition = _unit_composition(tgo)
-    iads_state: str | None = None
-    iads_reason: str | None = None
-    iads_blind: bool | None = None
     base = getattr(tgo, "control_point", None)
     return TargetView(
         health=HealthStatus(**health_report(tgo.units, game.settings)),
@@ -1115,9 +1060,6 @@ def _build_target(game: Game, tgo, kind: str, task: str) -> TargetView:
         damage=_damage_word(tgo),
         iads_role=_iads_role(tgo),
         rebuild=_rebuild_state(tgo),
-        iads_state=iads_state,
-        iads_reason=iads_reason,
-        iads_blind=iads_blind,
     )
 
 
@@ -1405,9 +1347,6 @@ def build_threats(targets: list[TargetView]) -> list[ThreatView]:
             kind=t.kind,
             threat_nm=t.threat_nm or 0,
             pos=t.pos,
-            iads_state=t.iads_state,
-            iads_reason=t.iads_reason,
-            iads_blind=t.iads_blind,
         )
         for t in ranked
     ]
@@ -1644,39 +1583,6 @@ def build_buyable_ground(game: Game, side: str) -> list[GroundUnitView]:
     return out
 
 
-def build_leave_requests(game: Game, side: str) -> list[LeaveRequestView]:
-    """Everyone on this side waiting to be told yes or no, worst off first.
-
-    Empty on most turns, which is why it costs nothing to carry in the turn context.
-    """
-    from game.squadrons.morale import morale_state
-
-    coalition = coalition_for_side(game, side)
-    if not coalition.game.settings.live_pilots_enabled:
-        return []
-    requests: list[LeaveRequestView] = []
-    for squadron in coalition.air_wing.iter_squadrons():
-        if not squadron.morale_in_play:
-            continue
-        for pilot in squadron.pilots_asking_for_leave():
-            rank = squadron.pilot_rank(pilot)
-            requests.append(
-                LeaveRequestView(
-                    squadron_id=str(squadron.id),
-                    squadron=str(squadron),
-                    pilot_name=pilot.name,
-                    rank="" if rank is None else rank.abbreviation,
-                    morale=pilot.morale,
-                    state=morale_state(pilot.morale, game.settings).name,
-                    asked_turns=pilot.leave_turns_requested,
-                    spare_pilots=squadron.spare_pilots(excluding=pilot),
-                    aircraft=squadron.owned_aircraft,
-                )
-            )
-    requests.sort(key=lambda request: request.morale)
-    return requests
-
-
 def build_turn_context(game: Game, side: str = "red") -> TurnContextView:
     from game.agent.groundmovement import context as ground_movement_context
 
@@ -1703,7 +1609,6 @@ def build_turn_context(game: Game, side: str = "red") -> TurnContextView:
         naval=build_my_naval(game, side),
         repairs=build_repairs(game, side),
         buyable_ground=build_buyable_ground(game, side),
-        leave_requests=build_leave_requests(game, side),
         ground_convoys=build_ground_convoys(game, side),
         ground_movement=ground_movement_context(game, player_for_side(side)),
     )

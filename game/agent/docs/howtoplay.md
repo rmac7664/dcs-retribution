@@ -60,13 +60,6 @@ Read 1-4 once, then work from 5 and 8 each turn; 9 is the field-by-field referen
 
 ## Aircraft damage and workshops
 
-With Live Pilots and morale enabled, a confirmed damaged return to friendly
-territory adds a small morale penalty (default -3). The campaign setting
-`morale_damaged_return` controls it; zero disables it. The normal mission-complete
-reward still applies, and rank/hardening reduce the penalty as usual. This event
-does not change survival or wounds, does not count unknown or airborne outcomes,
-and works independently of aircraft workshops.
-
 Persistent aircraft damage is off by default; ship/building recovery has its own
 independent setting. Read the enabled settings before planning around repairs.
 Both coalitions use the same rules. A damaged aircraft remains owned and occupies
@@ -107,7 +100,7 @@ A confirmed damaged landing that fails recovery eligibility is a permanent
 write-off without a refund, reported in aircraft losses and replacement costs.
 Use reported workshop jobs and losses rather than inferring recovery from a
 nearby airport name, visual damage or missing aircraft. This affects aircraft
-inventory only; pilot survival and status still follow Live Pilots rules.
+inventory only.
 
 Use `hire_aircraft_mechanic` / `POST /retribution-ai/workshops/hire` to buy permanent
 additional mechanics at your own base: $50,000 each by default, configured in
@@ -419,24 +412,22 @@ needed before the enemy recovers. Missing health data is not evidence of full he
   without creating pilots or changing their UUIDs, records, status or flight seats.
   Refresh the roster before using a name-based API selector after player edits.
 - **Pilots are people, and you can pick them.** `GET /squadrons/{squadron_id}/pilots`
-  is the squadron's roster: each pilot's **rank**, **experience**, his **skill**, the
-  **`flies_at`** skill he will actually take off with, his **morale**, whether he is
-  **wounded** (and for how many more turns), and `assigned_to` naming the flight he is
-  already crewing. The entries **without** `assigned_to` are the ones you can task.
+  is the squadron's roster: each pilot's **experience**, his **skill**, the
+  **`flies_at`** skill he will actually take off with, and `assigned_to` naming the
+  flight he is already crewing. The entries **without** `assigned_to` are the ones you can task.
 
   Each entry also carries what he has done, as counts, whenever there is anything to
   count: `air_kills`, `ground_kills`, `missions_completed`, `aircraft_lost`,
-  `survived_losses`, `wounds`, `leaves_taken`, and for the dead `killed_by`. Enough to
+  `survived_losses`, and for the dead `killed_by`. Enough to
   pick a crew on. When you want the whole of a man — every kill with its turn and the
-  weapon it was made with, what he has survived, how he died and who did it, everything
-  that has ever moved his morale, and what he thinks of each man around him — ask
+  weapon it was made with, what he has survived, and how he died and who did it — ask
   `GET /squadrons/{squadron_id}/pilots/{pilot_name}/record`. It is a call of its own
   because it is far too much to carry for every pilot of every squadron on every turn.
 
   `GET /flights/{flight_id}/crew` shows who is in each seat of one flight plus the free
   pilots, and `POST /flights/crew` `{flight_id, seat, pilot_name}` puts a named pilot in
   a seat. A null `pilot_name`
-  empties the seat. It refuses anyone dead, wounded, on leave or already flying: a pilot
+  empties the seat. It refuses anyone dead, away from the squadron or already flying: a pilot
   can only be in one place.
 
   **Every one of these takes an `id` where it says `pilot_name`**, and you should use it
@@ -444,109 +435,12 @@ needed before the enemy recovers. Missing health data is not evidence of full he
   squadron can share a name. A name that picks out more than one man is refused outright,
   with their ids in the error, rather than crewing whichever came first.
 
-  Worth doing when experience matters to the sortie. With the campaign's Live Pilots
-  setting on, a pilot's rank *is* his DCS skill level, so putting the veterans in the
-  flight that has to succeed and the cadets on the quiet BARCAP is a real decision — and
-  an inexperienced pilot will not attack from as high up (see the altitude warning under
-  waypoints). Without that setting every pilot flies the same, and crewing is only about
-  keeping your named people alive.
-- **Morale**: how a pilot is holding up, -30 to 100, 50 to start. Below zero he is
-  Broken, and a quiet turn's drift takes several turns to lift him out of it. It falls when he loses
-  his aircraft, comes home from a strike having destroyed nothing, loses a squadron mate
-  or a base, or goes more than five turns without leave; it rises with kills, completed
-  missions, promotions and rest. It matters three ways:
-
-  1. **What a sortie pays him** — half at the bottom, half again at the top. A cadet also
-     earns more for flying with a better pilot, so putting a rookie on a veteran's wing
-     is how you bring him on.
-  2. **How he flies** — above 85 he flies one skill level better than his rank,
-     below 15 one worse. `flies_at` already accounts for this; `skill` is the rank he
-     holds.
-  3. **What his flight will put up with** — a lead below 20 routes his flight around
-     threats instead of fighting through them, and below 10 he turns for home. Do not
-     send a broken lead on a mission that has to succeed.
-
-  A pilot at 0 will not fly at all, does **not** recover on his own — only leave lifts
-  him — and every turn you leave him there he may simply stop coming back.
-
-  **Leave is your only lever on it, and answering is part of your turn.** Each turn some
-  pilots ask, more of them the harder you have worked them: the man who flew all of the
-  last five turns asks far sooner than the one who sat on the ground. They arrive in
-  `turn_context.leave_requests`, each with his `morale`, the `state` word for it, the
-  `asked_turns` he wants, and — the number that decides it — `spare_pilots` against
-  `aircraft`: how many pilots his squadron would still have available, and how many
-  airframes it owns. Answer with `answer_leave_request` `{squadron_id, pilot_name,
-  grant, turns}`; `turns: 0` grants everything he asked for and you can never grant
-  more. **Doing nothing is refusing**, and a refusal costs him morale, so it is worth
-  refusing on purpose rather than by omission.
-
-  **You do not have to wait to be asked.** `set_pilot_leave` `{squadron_id, pilot_name,
-  on_leave, turns}` rests anybody on the roster, which matters because the men worth
-  resting are often the ones who never put a hand up -- a pilot at rock bottom can sit
-  there flying while nobody offers. `turns: 0` is open-ended: he stays out until you
-  call him back with `on_leave: false`, and calling a man back early costs him morale
-  the way a refusal does. The squadron applies the player's rules either way: only an
-  active pilot can go, and a squadron with no room cannot take one back. It answers with
-  his `status` and `leave_turns_remaining`, so you need not re-read the roster.
-
-  How to decide: if `spare_pilots` would still cover `aircraft`, granting costs you
-  nothing this turn and buys back a shaken pilot — say yes. If it would not, you are
-  choosing between a jet on the ground now and a pilot who keeps sliding; grant fewer
-  turns than he asked, or refuse the steadiest man and rest the worst one. A squadron
-  where most pilots are Shaken and all of them are told no will keep going down: rest
-  them in ones and twos over several turns rather than losing them together.
-- **Hardening**: what the bad weeks left behind, and the reason a squadron that has
-  been through something does not simply collapse. A pilot earns a point for every turn
-  he spends Shaken, two for Shattered and three for Broken, up to 40 — and **it never
-  comes off**. It buys him three things: every knock to his morale lands lighter (up to
-  80% lighter at the top of the ruler, on top of what his rank already softens), he is
-  likelier to walk away from a wreck and likelier to be pulled out of one, and his
-  skin is **up to 60% thicker**: his own opinion of anybody moves that much less,
-  warming and cooling alike. He is slower to make a friend, which is the price of the
-  rest of it, and slower to take offence, which is not. He does not earn any of it in
-  hospital or on leave — it comes from turning up and doing it again.
-
-  Each pilot carries `hardened` and `hardened_of` once he has any. Read it next to his
-  morale rather than instead of it: a hardened man at Shaken is steadier than a fresh
-  one at Normal, and the squadron that has been fed into a grinder is the one whose
-  survivors you want leading the next hard mission.
-
-- **Friendship**: what each pilot thinks of each other pilot, 0 to 10 and starting at
-  5. It is **one-way** -- what he thinks of somebody is not what they think of him --
-  and it is worth reading before you crew anything, because it decides four things:
-
-  1. **What a mission pays him**, measured against the men he flew with. A flight he
-     cannot stand is worth *less* to him than flying alone.
-  2. **How the flight flies**. A flight, or a whole package, that is **Close** or
-     better flies **one skill level above** the rank its pilots hold -- on top of
-     whatever morale did. `flights/{flight_id}/crew` reports the flight's `synergy`:
-     its `value`, its `band`, and `flies_a_rung_better`, which is the thing to crew
-     for.
-  3. **Whether he is pulled out of a wreck**. This one reads the other end of the pair:
-     what *they* think of *him*. Being disliked never makes anybody slower -- there is
-     no penalty, only men who look harder.
-  4. **What it costs you when he dies.** A death lands on the men who were up there with
-     him as many times over as they thought of him.
-
-  **What each man makes of his leader counts double** what he makes of a wingman, so
-  in a four-ship half of what a wingman feels about his flight is what he feels
-  about the man leading it. Spreading your senior pilots one to a flight is therefore
-  worth more than stacking them in one. (The leader weighs his own three the same:
-  from where he sits there is nobody in front.)
-
-  Each pilot in `squadrons/{squadron_id}/pilots` and in `flights/{flight_id}/crew`
-  carries an `id` and his `relationships`: the strongest bonds he has, `towards` and
-  `from` each man, with the band's name -- both signs and across squadrons, because an
-  enemy is exactly as actionable as a friend and a package is crewed out of more than
-  one squadron. A seat in a crew also carries `skill_breakdown`, which is the working
-  behind `flies_at`: the rank he holds, the skill levels morale moved him, and the
-  level the company he is in is worth. The roster carries the squadron's own `cohesion`, which
-  answers whether it is a crew or a list of names.
-
-  Pilots at a base warm to each other slowly on their own, but **a quiet turn can never
-  carry a pair past Friendly**: everything above that is earned in the air. That is the
-  one thing worth planning around -- a crew you keep together across turns becomes worth
-  a skill level, and a crew you shuffle every turn never will.
+  Worth doing when experience matters to the sortie. With the campaign's AI pilot
+  levelling setting on, a pilot's skill rises a level for every few missions he flies,
+  so putting the veterans in the flight that has to succeed and the newer pilots on the
+  quiet BARCAP is a real decision — and an inexperienced pilot will not attack from as
+  high up (see the altitude warning under waypoints). Without that setting every pilot
+  flies the same, and crewing is only about keeping your named people alive.
 - **Ground forces**: vehicle groups at your bases and along the front. You buy them,
   move them between bases (transfers), and commit them via front-line stance.
 - **Money**: you earn income each turn and spend it on aircraft and ground units.
@@ -569,49 +463,6 @@ It is off by default; the human can enable it under **Mission Generator → In-M
 independently for BLUE and RED, with optional debug messages. You cannot configure
 or command IMAC through the OPFOR API/MCP; ask the human if you want it enabled.
 It does not replace turn planning or control Player/Client flights.
-
-With Realistic CAS enabled, discovery requires valid sensors and terrain
-line of sight. Detection can fail a probability roll and retry on later scans;
-do not assume a search reveals every target immediately.
-Moving targets have a 50% higher detection probability, capped at 100% (40%
-becomes 60%). This applies to both sides and all sensors; normal visibility and
-line-of-sight requirements still apply.
-
-With the experimental Realistic CAS plugin enabled, AI-only CAS and Armed Recon
-flights search their assigned area instead of relying on visible targets to keep
-moving. Native engagement tasks remain
-active; no hidden target positions are used. CAS stops searching at its planned
-station end, Armed Recon after the doctrine's CAS duration following TOT. Native
-engagement orders stop at their time limit or 20% fuel, including during combat.
-Do not plan on a flight fighting indefinitely after its station expires.
-Native AI does not guarantee destruction of every detected target.
-
-Realistic CAS conceals only frontline groups from AI by default, including support
-infantry and MANPADS. **Include armor groups in discovery** extends this to campaign
-armor groups on both sides; it is off by default, including in existing saves.
-Other ground groups remain known AFAC targets and threats without discovery or
-expiry.
-
-The plugin's separate **AFAC** switch enables **AFAC — Area** and **AFAC — Frontline**
-missions for compatible aircraft. They search without attacking and mark observed
-targets with their laser, night IR pointer and finite payload smoke; eligible
-transport helicopters carry a thermal-equipped JTAC. Default station time is
-60 minutes, marking time 5 minutes and shared laser code 1688; these and reports
-are configurable in the plugin options. Discovery and effective marking earn
-separate pilot experience, once per group and coalition. AI AFACs react only to
-known ground air defences: they try to climb above a verified threat ceiling
-within aircraft limits and below the approximate cloud base, or keep lateral
-separation. Unknown ceilings force standoff. They abort if no safe orbit and
-approach fit the assigned zone. Long direct returns include a cruise leg at the
-departure flight level before the native landing approach. Recovery legs are
-rechecked against known defences, including newly revealed threats.
-Firing reveals a concealed managed defence. Emergency egress may leave the
-assigned zone. If the destination is blocked, the flight warns and holds outside known threats instead
-of forcing an approach; fuel still burns, so clear the threats or arrange a
-diversion. A safe route is not guaranteed even when a longer route may exist.
-Routes retain station/fuel limits. Threat ranges, cloud layers and turn footprints
-are approximations, not protection from
-interception or hidden defences.
 
 A mission is a **package** aimed at a **target**. A package contains one or more
 **flights**. A **flight** is a group of aircraft from one squadron with a single
@@ -996,15 +847,6 @@ so it is not emitting for an anti-radiation missile to home on and not visible u
 is already shooting. That is what a belt buys you over the same launchers standing alone
 — and it is what you take away from blue by cutting their power and comms.
 
-**Mountains also limit which ground radars can cue a SAM.** Skynet checks terrain
-visibility from each covering radar to a point 10,000 ft above the battery. A radar
-behind a ridge cannot keep a battery dark merely because its nominal range reaches
-it. Without another usable covering radar, the battery follows its autonomous
-behaviour, normally using its own radar. This is an approximate airspace-coverage
-check, not a guarantee of detecting low targets. AWACS coverage still uses range;
-DCS determines which aircraft each radar actually detects. Coverage is checked when
-Skynet builds its radar links, not on every contact update.
-
 **Detection ranges are nominal, not a fence.** The figure on a site is its database
 range. What it actually detects is decided per unit, per moment, by terrain, the radar
 horizon and the target's altitude. It is usually **shorter** — a contact down in a valley
@@ -1071,39 +913,14 @@ no `ConnectionNode` anywhere: only the sites the campaign author wired in become
 That is normal, not missing data — take what `/iads` gives you and do not hunt for a
 power grid that was never authored.
 
-**Read `state` before you spend anything on a site.** It is the answer the whole graph
-exists to give, and it is already computed:
-
-- **no `state`** — the site is networked and working. Its `threat_nm` is real.
-- **`"autonomous"`** — you have already cut it off. It still shoots, but only at what its
-  own radar finds, which is a fraction of what the network was feeding it. Worth routing
-  around; rarely worth a second DEAD package when there are networked sites left.
-- **`"dark"`** — no power. It will not bring its radar up for the whole mission, so its
-  ring is not a threat next turn. Do **not** spend a package on it: spend the package on
-  the site that is still live, and fly through this one.
-- **`blind:true`** — its search radar is gone. Networked, it can still be handed targets
-  by an EWR; autonomous or dark, it is harmless until somebody repairs it.
-
-These follow from what you have destroyed, so they change turn to turn: a power station
-you bombed last turn is why three sites read `"dark"` this turn, and repairing it is the
-first thing the enemy will do. It is also worth reading the other way round — the sites
-with no `state` are the ones your packages have not touched.
-
 - **What the roles mean.** `Sam` / `SamAsEwr` / `Ewr` are the shooters and the eyes.
   `PowerSource` (power station) and `ConnectionNode` (comms tower) feed them.
   `CommandCenter` runs the network. The last three are **buildings** — cheap to kill,
   no missiles, and each one usually feeds several sites at once.
 - **A site needs BOTH power and comms to stay in the network.** Cut either one and it
-  drops out. In advanced IADS, links are rebuilt from current friendly sites and
-  coverage at the start of each turn and after loading a save. `depends_on` lists
-  direct neighbors, not the entire route. Powered towers and command centres relay
-  radio traffic over multiple hops. A site needs a continuous path to a living,
-  powered command centre; no command path means autonomous operation, even if its
-  nearest tower is intact. Separate command sectors do not share radar cues or HARM
-  warnings. Losing or repairing infrastructure updates these paths during a mission.
-  Power stations supply nearby sites, but do not relay radio traffic. An empty power
-  list still means independent power; an empty radio list is not global command.
-  Destroying one neighbor may leave an alternative route or power supply working.
+  drops out. The links come from the campaign's IADS layout, or by range when the
+  campaign has none, and `depends_on` lists them. A site wired to several power
+  stations or comms towers keeps working until all of them are gone.
 - **Power and comms do NOT do the same thing, and the difference decides your plan.**
   - **Comms cut** (`ConnectionNode`): the site goes AUTONOMOUS and reverts to plain DCS
     AI — radar **ON**, shooting at whatever it sees by itself. You took away the network,
@@ -1112,13 +929,6 @@ with no `state` are the ones your packages have not touched.
   - **Power cut** (`PowerSource`): the site goes **DARK** — radar off. Stronger than a
     comms cut, and the only one of the two that actually silences a battery.
   - An **EWR** left autonomous goes dark by default rather than staying up.
-  - **A battery that brought its own generator is NOT on the grid.** A Patriot deploys
-    with an EPP-III and a SAMP/T with an MGE, and those sites are wired to no power
-    station at all: bombing the substation next door does nothing to them. `/iads` says
-    so — such a site has no `PowerSource` in its `depends_on`, and cutting power is
-    simply not an option against it. Kill the launchers and the radars instead, or cut
-    its comms to set it loose. A site relying on external power goes dark only after
-    all of its available supplies are lost.
 - **So what do you actually gain?** Three things: it can no longer be CUED by a distant
   EWR, so it only sees what its own radar sees; it no longer engages in concert with the
   other sites; and because it goes live instead of lying dark waiting for a cue, it is
@@ -1132,8 +942,7 @@ with no `state` are the ones your packages have not touched.
   Before you call a belt blinded, ask what else is feeding it; then kill the AWACS, push
   it back, or drive the fleet off. It works for you the same way -- your own AWACS or a
   task group covers the gap where a bombed EWR used to be, which is the cheapest way to
-  keep a belt seeing after you have lost its radars. Airborne and naval radios do not
-  restore a ground site's missing path to command.
+  keep a belt seeing after you have lost its radars.
 - **Do not re-strike a dead node.** `alive:false` means it is already down and everything
   depending on it is already degraded. Spend the sortie elsewhere.
 - **Your own network works the same way**, so keep your power stations and comms towers
@@ -1553,8 +1362,7 @@ be dangerous. Check its separate difficulty, hazards and approach before plannin
 - It is counted from the mission's results and at the start of the next turn; achieving
   it on its last turn counts. A request that closes, achieved or not, is replaced at the
   start of the next turn by another from the same tier.
-- **Prizes.** An instant prize is given at once: cash, morale for your pilots, the
-  wounded back early. A **ticket** is kept in `tickets` for you to spend when you choose.
+- **Prizes.** An instant prize is given at once, such as cash. A **ticket** is kept in `tickets` for you to spend when you choose.
   New requests do not repeat a reward kind already offered by another open request
   on the same side, even if the amount or duration differs. Typed squadron loans
   may repeat only for different aircraft or helicopter models; generic AWACS,
@@ -1826,13 +1634,6 @@ are being given to you), `turn`; `requests[]` {`objective`, `kind`, `base`, `ask
   none. **This is what tells a code-named building apart from a warehouse** — a
   `PowerSource` feeds radars, and killing it blinds them without a DEAD package. Call
   `GET /iads` for which node depends on which),
-  `iads_state`?/`iads_reason`?/`iads_blind`? (what the network will actually DO with
-  this site next mission: `"autonomous"` — cut off, engaging only what its own radar
-  finds — or `"dark"` — no power, so its radar never comes up and it does not shoot at
-  all. `iads_reason` is the one-line why, `iads_blind` says nothing it has left can find
-  a target for itself. **All omitted when the site is working normally**, so their
-  presence means you have already broken something and `threat_nm` overstates it. A
-  `"dark"` site is not worth a DEAD package this turn),
   `composition`? (alive-unit count per class — **ships:** hulls per class, e.g.
   `{"Constellation": 2}`, so you can spot **Aegis escorts** (Constellation/Ticonderoga)
   and count hulls before committing an ANTISHIP strike; **SAM sites:** alive
@@ -1853,9 +1654,7 @@ are being given to you), `turn`; `requests[]` {`objective`, `kind`, `base`, `ask
 - `threats[]` — **every** blue air-defense umbrella (radar SAMs + SAM-armed ships)
   **ranked by reach** (largest first), so you needn't sort them — {`id` (same id as the
   target → DEAD a sam / ANTISHIP a ship to remove it), `name`, `kind` (sam/ship),
-  `threat_nm`, `pos`, `iads_state`?/`iads_reason`?/`iads_blind`? — see `targets[]`;
-  present only when the site is NOT working normally, and then `threat_nm` is a ring it
-  cannot enforce: a `"dark"` site does not shoot next mission at all}. These are the route-shapers: keep strike/transit routes outside
+  `threat_nm`, `pos`}. These are the route-shapers: keep strike/transit routes outside
   them, or suppress/sink them first. **The list is complete, not a sample** — it used to
   stop at the twelve longest-ranged, which on a dense map hid dozens of live batteries
   and cut a tie in half. Anything with a live radar and launchers is here; a site that is
@@ -1914,26 +1713,18 @@ loadout?, weapons?, startup_min?, tot_offset_min?}]}]`.
   negative = ahead of it. Both are absent when zero.
 
 `GET /iads?side=red` →
-`{advanced, nodes:[{id, name, role, alive, depends_on?, state?, state_reason?, blind?}]}`
+`{advanced, nodes:[{id, name, role, alive, depends_on?, repair_turns?}]}`
 — the ENEMY air-defense network as a graph. `role` is `Sam` / `SamAsEwr` / `Ewr` /
 `CommandCenter` / `PowerSource` / `ConnectionNode`; `depends_on` lists the ids of the
 sites feeding that node. A code-named building that reads `PowerSource` is a radar's
 mains supply, not a warehouse. `alive:false` means it is already down, so its dependants
 are already degraded — do not strike them again for that reason.
 
-`state` is what those dependencies **add up to**, so you do not have to work it out from
-the graph: `"autonomous"` (cut off — it engages only what its own radar finds) or
-`"dark"` (no power — the radar never comes up and it will not shoot at all next
-mission), with `state_reason` giving the one-line why. `blind:true` means nothing it has
-left can find a target for itself. `repair_turns` is the countdown on any work being done
+`repair_turns` is the countdown on any work being done
 to the site, present whether it is a wreck being rebuilt (`alive:false`) or a live one
 getting units back (`alive:true`) — so a power station you flattened last turn does not
 read as a permanent hole in their network. `targets[]` carries the same countdown with
-the unit counts. **All three are omitted when the site is working
-normally**, so a node that carries a `state` is a node whose dependencies you have
-already broken — and a node without one is a site at full effectiveness. The same
-fields ride along on `targets[]` and `threats[]` as `iads_state` / `iads_reason` /
-`iads_blind`, so you can see it without calling this endpoint. The same `role` appears
+the unit counts. The same `role` appears
 on the matching entry in `targets[]`, so you can spot the network sites without calling
 this at all. When `advanced:false` the campaign wires no power/comms and only the sites
 themselves matter. **See "Fighting the IADS, not just the launchers" in §4 for what

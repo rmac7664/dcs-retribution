@@ -191,29 +191,9 @@ def flight_crew(flight_id: str, side: str = "") -> dict:
 @router.post("/flights/crew", operation_id="ai_set_flight_crew")
 def set_flight_crew(body: schemas.FlightCrewRequest) -> schemas.OpResult:
     """Put a named pilot in a seat, or empty it with a null name. Refuses a pilot who is
-    dead, wounded, on leave or already flying: he can only be in one place."""
+    dead, away from the squadron or already flying: he can only be in one place."""
     return service.set_flight_crew(
         body.side, body.flight_id, body.seat, body.pilot_name
-    )
-
-
-@router.post("/pilots/leave", operation_id="ai_answer_leave_request")
-def answer_leave_request(body: schemas.LeaveRequestAnswer) -> schemas.OpResult:
-    """Say yes or no to a pilot listed in turn_context.leave_requests. Granting takes him
-    off the roster for the turns you allow (never more than he asked) and brings him back
-    steadier; refusing, or ignoring him, costs him morale."""
-    return service.answer_leave_request(
-        body.side, body.squadron_id, body.pilot_name, body.grant, body.turns
-    )
-
-
-@router.post("/pilots/leave/set", operation_id="ai_set_pilot_leave")
-def set_pilot_leave(body: schemas.PilotLeaveRequest) -> schemas.PilotLeaveResult:
-    """Rest a pilot who never asked for leave, or call one back early -- the Air Wing's
-    leave button, which the player can press on anybody. turns=0 is open-ended; he stays
-    out until you call him back, and calling him back early costs him morale."""
-    return service.set_pilot_leave(
-        body.side, body.squadron_id, body.pilot_name, body.on_leave, body.turns
     )
 
 

@@ -241,10 +241,9 @@ def capabilities() -> dict:
             "aircraft/pylons (weapons each pylon accepts, to build a custom payload)",
             "aircraft/loadouts (named ready-made loadouts for an airframe)",
             "waypoints/{flight_id} (a flight's waypoints, to adjust its route)",
-            "squadrons/{squadron_id}/pilots (rank, experience, skill, wounds, who is"
-            " already flying, and who gets on with whom)",
-            "flights/{flight_id}/crew (who is in each seat, which pilots are free, and"
-            " how well the crew flies together)",
+            "squadrons/{squadron_id}/pilots (experience, skill, kills and who is"
+            " already flying)",
+            "flights/{flight_id}/crew (who is in each seat and which pilots are free)",
             "ground/mine (YOUR OWN ground objects with their ids -- turn_context.targets is the enemy's, so this is the only place to get an id to rebuild/upgrade one of yours)",
             "ground/options/{tgo_id} (what a SAM/EWR/armor/ship site can be rebuilt into + costs)",
             "ground/movement/options (own armor/SAM unit IDs and mobility, available base stock and destinations)",
@@ -264,8 +263,6 @@ def capabilities() -> dict:
             "payload/validate (check a {pylon: clsid} loadout is valid for an airframe)",
             "waypoints/edit (move/adjust a flight waypoint — never deletes)",
             "flights/crew (put a named pilot in a seat, or empty it)",
-            "pilots/leave (answer a pilot listed in turn_context.leave_requests)",
-            "pilots/leave/set (rest a pilot who never asked, or call one back early)",
             "flights/loadout (re-arm a flight that already exists — ferries launch empty)",
             "flights/tot_offset (shift ONE flight's TOT off its package's — negative puts escorts over the target ahead of the strikers)",
             "packages/{index} (delete)",
@@ -376,34 +373,6 @@ def flight_crew(side: str, flight_id: str) -> dict:
     from game.agent import planner
 
     return planner.flight_crew(_require_game(), side, flight_id)
-
-
-@commander_order
-def answer_leave_request(
-    side: str, squadron_id: str, pilot_name: str, grant: bool, turns: int = 0
-):
-    """Say yes or no to a pilot who asked for leave."""
-    from game.agent import planner
-
-    return planner.answer_leave_request(
-        _require_game(), side, squadron_id, pilot_name, grant, turns
-    )
-
-
-@commander_order
-def set_pilot_leave(
-    side: str,
-    squadron_id: str,
-    pilot_name: str,
-    on_leave: bool = True,
-    turns: int = 0,
-):
-    """Rest a pilot who never asked, or call one back early."""
-    from game.agent import planner
-
-    return planner.set_pilot_leave(
-        _require_game(), side, squadron_id, pilot_name, on_leave, turns
-    )
 
 
 @commander_order

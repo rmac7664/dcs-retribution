@@ -73,9 +73,6 @@ def test_briefing_states_api_boundary_and_preserves_planning_constraints() -> No
     for rule in (
         "emergency landing",
         "strictly closer",
-        "pilot survival and status still follow Live Pilots rules",
-        "known ground air defences",
-        "20% fuel",
         "turns_remaining",
         "loans",
         "stock",

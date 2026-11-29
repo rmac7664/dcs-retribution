@@ -68,54 +68,6 @@ generation off. The ratio is configurable under Difficulty; zero or switching of
 still recreated for each mission; persistent losses and stock-based replacements
 are not implemented yet.
 
-## Live Pilots
-
-A squadron of people instead of a list of slots with RPG-like interactions. Switched on, a pilot has a name, a
-rank and a history, and DCS shows him by name in the cockpit label rather than as
-"Pilot #2". What happens to him is remembered, and it feeds back into how he flies:
-the campaign is not only aircraft and fuel any more, it is also who is left and how
-they are holding up.
-
-- **He earns his rank.** Experience comes from flying the mission and from what he
-  destroys, and each rung of it is a real DCS skill level — a promotion makes him
-  measurably better in the air. Ranks are named in the nation's own convention.
-
-- **He has good weeks and bad ones.** Morale moves with everything that happens to
-  him: a mission flown, a kill, a promotion, a squadron mate lost, a week at home. It
-  shifts the rung he actually flies at, and at the bottom of the scale he refuses to
-  fly and may walk away for good. Leave is worth granting.
-
-- **He gets used to it.** A man who has been through a run of bad turns is harder to
-  shake, likelier to walk away from a wreck, and slower to get close to anybody —
-  which is the price of it.
-
-- **He has opinions about the others.** Every pair of pilots has a relationship, and a
-  directed one: what he thinks of a man and what that man thinks back need not agree.
-  A crew that gets on flies better and looks after its own when somebody goes down;
-  one that does not pays for it the same way. Friends ask for leave together, and
-  losing one costs more than losing a stranger.
-
-- **And it is all readable.** Double-clicking a pilot opens his record: his rank and
-  what the next one costs, every kill grouped the way he would tell it and openable to
-  the individual ones, what he has survived, how he died and who did it, his morale
-  with the log of everything that moved it, and his relationships in both directions.
-  An optional cheat strip renames, promotes, heals and revives.
-  
-Still to come:
-
-- **Rivals.** Two pilots who cannot stand each other try to out-score one another in
-  the same flight or package, and fly better for it. Maverick and Ice. Over time a
-  rivalry tends to turn into friendship.
-
-- **Mate's quests.** Now and then a pilot asks for something specific — an escort on
-  his next mission, a SEAD sortie flown alongside an experienced hand. Optional, and
-  worth experience and friendship to both men when it comes off.
-
-- **The cantina.** One place for the whole crew room: who gets on with whom, a man's
-  history and statistics, morale across the squadron, leave requests, and whatever is
-  worth a warning.
-
-  
 ## High Command
 
 - **Each turn the High Command requests enemy objectives taken, each with a prize**
@@ -128,7 +80,7 @@ Still to come:
 ## Campaign alerts
 
 The bell at the top right highlights campaign events and problems requiring attention:
-very low pilot morale, weak fronts, captures and losses, completed buildings, and
+weak fronts, captures and losses, completed buildings, and
 missile assignments needing review. Open an alert to reach its pilot, base or site.
 Acknowledgements persist in the campaign save; unresolved conditions return next turn,
 including confirmed missile GPS assignments with no known target. Weapon-stock alerts
@@ -220,42 +172,13 @@ previous map view and campaign controls are restored when selection ends.
 
   <img src="https://raw.githubusercontent.com/juanjux/dcs-escalation/juanjux/screenshots/playable-aircraft.png" width="760">
 
-## IADS Reworked
+## IADS
 
-- **Automatic topology.** Each coalition's advanced IADS is rebuilt from current
-  objectives at the start of every turn and when loading a save. Sites connect to
-  a sparse radio backbone through nearby towers and command centres, with one
-  active radio uplink and a configurable number of fixed power-station feeds
-  per site (default: two, under **Power stations per node** in the Skynet options).
-  Radio links switch to available infrastructure in range when a tower or command
-  centre fails; electricity never switches to an unwired station. Radio
-  and power coverage default to 35 nm and remain
-  configurable in the Skynet plugin; campaign-authored links are no longer used.
-  Powered towers and command centres relay communications along
-  multi-hop paths. Isolated sectors cannot exchange radar cues or HARM warnings,
-  and losses or repairs update the paths during the mission. Power stations do not
-  relay radio traffic. GPS jammers need only power, not a radio path to command.
-  Destroyed power feeds remain visible as broken links, and ships do not depend
-  on shore infrastructure.
+The IADS is Retribution's: sites link up as the campaign's IADS layout describes, or
+by range when it has none, and the Skynet plugin runs them in the mission.
 
-- **Custom Skynetfork**, [juanjux/Skynet-IADS](https://github.com/juanjux/Skynet-IADS): upstream 3.3.0 with its
-  HARM fixes, plus `ActMobile` and the four High Digit SAMs systems (S-400, S-300V4,
-  SAMP/T, Pantsir-SM), and many, many fixes and performance improvements including (optional) culling of the network based on the
-  planned flight packages
-
-- **Batteries with their own generator can survive a power grid cut.** A Patriot's EPP-III or a
-  SAMP/T's MGE keeps the site powered when the nearest substation is bombed until the defined
-   generator unit itself is destroyed.
-
-- **IADS infrastructure can be rebuilt.**
-  
-- **Autonomous and dark sites are told apart from working ones.** A dark site draws no range rings
-  and its health bar color and tooltip says why, network links are coloured by state.
-  
-- **Radar, missile battery and jamming sites are interchangeable** You can buy any of these in the place of others.
-  They still have distinct icons.
-  
-- **Many fixed on campaigns that used IADS but had some errors in the topology or configuration.**
+- **Radar, missile battery and jamming sites are interchangeable.** You can buy any of
+  these in the place of others. They still have distinct icons.
 
 ## Kneeboards
 - **Friendly-packages list** plus a **package-targets map** page.
@@ -294,127 +217,12 @@ previous map view and campaign controls are restored when selection ends.
   flight climbs out along the runway it took off from, or a carrier's recovery course,
   instead of turning straight for the target. How far out it sits is settable too.
 
-- **Realistic CAS** — an experimental, off-by-default Mission Plugin that makes
-  ground targets something to discover instead of immediately available to every
-  AI attacker. Both sides search using visual, EO/IR and ground-radar observations,
-  with terrain line of sight and approximate weather, daylight and cover effects.
-  Firing reveals a group immediately; observed contacts expire after a configurable
-  time. Ground units also spot enemies, and revealing one vehicle reveals its group.
-  Fixed map SAM sites stay known; frontline SAMs participate in the fog. F10 and
-  weapon accuracy are unchanged. Enable **Realistic CAS (experimental)** in Mission
-  Plugins; **Moose Autolase must be disabled**. CTLD logistics can remain
-  enabled with **JTAC autolase targets** off; runtime-created units are not yet
-  registered in the fog. Legacy generated JTACs are omitted.
-
-  Enable **AFAC missions** separately in the plugin options to add **AFAC — Area**
-  and **AFAC — Frontline**. Compatible aircraft search without attacking, report
-  contacts and mark targets with laser, night IR and finite coloured payload smoke.
-  An optional BLUE-view F10 setting displays discovered enemy-front contacts with
-  their existing lifetime, including support infantry and MANPADS.
-  Eligible transport helicopters carry a thermal-equipped JTAC. Flights coordinate
-  by enemy group, earn discovery and marking experience, and avoid known ground air
-  defences during patrol and recovery. If the work area is blocked, they wait in a
-  reachable safe orbit and recheck access until it clears or BINGO fuel requires RTB.
-  Station time, marking duration, reports and
-  the shared laser code are configurable. Threat avoidance and sensors use gameplay
-  approximations; campaign-scale tuning remains ongoing.
-  [Plugin details](resources/plugins/realisticcas/README.md).
-  ([#195](https://github.com/juanjux/dcs-escalation/pull/195))
-  
-- **Automatic refuelling waypoint and tanker added only if needed.** A package's route is costed leg by leg against and estimation of fuel usage based on the plane, speed and height
-  and a flight that will not make it gets a dialog about adding a refuelling waypoint after the target and optionally a tanker in the same package.
-  ([#211](https://github.com/juanjux/dcs-escalation/pull/211),
-  [#213](https://github.com/juanjux/dcs-escalation/pull/213),
-  [#214](https://github.com/juanjux/dcs-escalation/pull/214))
-  
-- **Mission Log** (under Mission Generator → Gameplay, off by default) — a running commentary of what happens to your
-  side while you fly: who shot down whom and with what, which targets went down, who
-  ejected, who crashed, and which bases were captured or lost.
-  ([#120](https://github.com/juanjux/dcs-escalation/pull/120))
-  
-- **Turn times from the sun** — the four turn slots are derived from the theater's
-  latitude and the campaign date rather than one fixed window per map, so a December dawn
-  turn no longer starts in the pitch dark. North of the arctic circle the slots hang off
-  solar noon and stay dark. A theater keeps its old table with `daytime_mode: table`.
-  ([#113](https://github.com/juanjux/dcs-escalation/pull/113))
-  
-- **ATMOS-X live weather** — with the ATMOS-X pack selected, the turn's weather can be a
-  real METAR observation fetched through the ATMOS-X CLI, for a station picked
-  automatically or set by ICAO. Fetched when the turn is built, so kneeboards, the active
-  runway and the carrier's course into wind all match.
-  ([#101](https://github.com/juanjux/dcs-escalation/pull/101))
-  
-- **Custom cloud preset packs** — a campaign setting that makes a community cloud-preset
-  mod's presets available to the generator: Bandit's Cloud Presets, Weather 2.0 or
-  ATMOS-X, one at a time since the packs reuse the same preset keys.
-  ([#53](https://github.com/juanjux/dcs-escalation/pull/53))
-  
-- **Smart Threat Reaction** — a plugin that keeps AI aircraft at Passive Defense and
-  switches only the flight a missile is actually guiding on to Evade Fire, so one SAM
-  launch no longer sends 200 planes defensive and aborting their mission, only the flight of the targeted plane does.
-  ([#63](https://github.com/juanjux/dcs-escalation/pull/63))
-  
-- **Campaign Doctrine: "non-combat (crash) air losses don't count"** — AI crashes and
-  collisions DCS credits to no weapon no longer deplete a squadron or kill the pilot.
-  This makes campaigns longer and harder with more planes in the air after some turns.
-  ([#1](https://github.com/juanjux/dcs-escalation/pull/1))
-  
-- **One-way air assault ("remain at destination")** — a helicopter-only option: the helos
-  land at the objective and do not return, so the assault uses their full ferry range. At
-  turn end the survivors redeploy there if you capture the base, otherwise they are lost.
-  ([#64](https://github.com/juanjux/dcs-escalation/pull/64))
-
-- **Automated ground-object / building repair** — the HQ repairs damaged SAM sites,
-  vehicle groups and buildings each turn, with tunable budgets and priorities, and the
-  turn panel reports what each side finished and what is still in progress.
-  ([#29](https://github.com/juanjux/dcs-escalation/pull/29),
-  [#43](https://github.com/juanjux/dcs-escalation/pull/43))
-  
-- **Set loadout as default** — a named payload can be made the default for an aircraft
-  and mission type, so new flights start with it. 
-  ([#49](https://github.com/juanjux/dcs-escalation/pull/49),
-  [#51](https://github.com/juanjux/dcs-escalation/pull/51))
-
-- **Payload library editor** — open Edit → Payloads, or use Payloads editor in a
-  flight's Payload tab to start with its aircraft selected. Browse separate Escalation
-  and Custom presets, edit stores and weapon settings, create, duplicate or delete
-  presets. Changes apply across campaigns without changing already assigned flight
-  payloads; original Escalation presets can be restored for each aircraft.
-  
-- **A fuel estimate for the plan**, beside the route total and the per-leg distances:
-  taxi, the legs at their own climb/cruise/combat rates, the landing reserve and a
-  margin, against what the flight carries. Only 24 aircraft have measured consumption
-  figures; the rest are estimated from their capacity over a nominal range for their
-  kind, leaning high.
-  ([#190](https://github.com/juanjux/dcs-escalation/pull/190),
-  [#189](https://github.com/juanjux/dcs-escalation/pull/189),
-  [#191](https://github.com/juanjux/dcs-escalation/pull/191))
-  
-- **The debriefing is kept in the save**, so it can be reopened from the Misc bar after
-  the session that produced it.
-
 ## Campaigns
-- **Battle for Area 51: both sides get a real IADS.** Red's west, central and east
-  groups shared no node and drew as three networks a few miles apart; the comms are
-  cross-linked into one and the three power stations feed a single grid, so the network
-  survives losing a station and goes dark all at once when the last one falls. Blue had
-  nothing but the bunker -- no radar, no comms, no power, so every site of its own went
-  autonomous whatever happened -- and gets two early-warning radars, three relay towers
-  and two power stations, so it is one working network too.
-  ([#221](https://github.com/juanjux/dcs-escalation/pull/221),
-  [#225](https://github.com/juanjux/dcs-escalation/pull/225))
 - **Syria — Invasion of the Canary Islands 2030, new campaign**, with the **Spain 2030** and
   **Morocco 2030** factions. A rework of NoGoodNews' original: both sides fly what they
   are expected to field by 2030 (so it required the Eurofighter and F35 mods, which this fork also adds support for), and both navies are built from real hulls with pinned compositions. Air defenses are about a third lighter than the original, the IADS is fully wired, and every base on a front has a motor pool holding its undeployed armor as a bombable target and Morocco has been made stronger to better balance the campaign.
   ([#98](https://github.com/juanjux/dcs-escalation/pull/98))
   
-- **South Atlantic — Gran Polvorin gets an air defence network.** Both sides are now wired into one network each,
-  
-- with vehicle depots and
-  a GPS jamming site per side.
-  ([#290](https://github.com/juanjux/dcs-escalation/pull/290),
-  [#295](https://github.com/juanjux/dcs-escalation/pull/295))
-
 - **GPS jamming** is available in modern campaigns under **Mission Generator → GPS Jamming**.
   ([#183](https://github.com/juanjux/dcs-escalation/pull/183))
 
@@ -545,6 +353,11 @@ and it is longer than this section.
     ([#419](https://github.com/juanjux/dcs-escalation/pull/419), porting RetLab #992).
 
 ## Removed from upstream
+
+- **Live Pilots, the reworked IADS and Realistic CAS with its AI AFAC missions.** The
+  fork keeps Retribution's pilot levelling, IADS and Skynet plugin, campaign files and
+  JTACs instead. Saves that used them still load: Live Pilots is switched off and
+  AFAC flights are no longer planned.
 
 - **Anubis' C-130J-30 Super Hercules mod**, unsupported here and by its own authors. It
   was the only aircraft that could drop paratroopers, and it did it as a carpet-bombing

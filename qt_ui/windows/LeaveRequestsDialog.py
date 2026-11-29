@@ -70,6 +70,8 @@ class _GrantAllCheckBox(QCheckBox):
 def pending_leave_requests(game: "Game") -> list[tuple["Squadron", Pilot]]:
     """Everyone on the player's side waiting to be told yes or no."""
     requests: list[tuple[Squadron, Pilot]] = []
+    if not game.settings.live_pilots_enabled:
+        return requests
     for squadron in game.blue.air_wing.iter_squadrons():
         for pilot in squadron.pilots_asking_for_leave():
             requests.append((squadron, pilot))

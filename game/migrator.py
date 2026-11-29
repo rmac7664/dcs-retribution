@@ -42,6 +42,7 @@ class Migrator:
         self._update_package_attributes()
         self._update_factions()
         self._update_f15ex_v3()
+        self._remove_afac_flights()
         self._update_flights()
         self._update_squadrons()
         self._remove_captured_aircraft()
@@ -214,6 +215,16 @@ class Migrator:
                         logging.info(
                             "Updated incompatible F-15EX v3 loadout: %s", flight.id
                         )
+
+    def _remove_afac_flights(self) -> None:
+        """Drop AFAC flights planned before AFAC missions were removed."""
+        for coalition in (self.game.blue, self.game.red):
+            for package in list(coalition.ato.packages):
+                for flight in list(package.flights):
+                    if flight.flight_type.is_afac:
+                        package.remove_flight(flight)
+                if not package.flights:
+                    coalition.ato.remove_package(package)
 
     def _update_flights(self) -> None:
         to_remove = []
