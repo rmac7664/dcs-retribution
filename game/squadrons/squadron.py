@@ -20,7 +20,7 @@ from game.settings import AutoAtoBehavior, Settings
 from game.theater import ParkingType
 from game.theater.player import Player
 from .pilot import Pilot, PilotStatus
-from game.dcs.skills import CADET_SKILL, SKILL_LADDER, skill_for_experience
+from game.dcs.skills import CADET_SKILL, SKILL_LADDER
 from game.squadrons import friendship
 from game.squadrons import hardening
 from game.squadrons import morale as morale_rules
@@ -189,16 +189,32 @@ class Squadron:
         return Skill(self.settings.enemy_skill)
 
     def pilot_skill(self, pilot: Pilot) -> Skill:
-        """The DCS skill the pilot flies at: the highest rung his experience has paid for.
+        """The effective DCS skill the pilot flies at.
 
-        The coalition's setting is the floor rather than the starting point, so raising
-        the difficulty lifts the whole wing and never demotes a veteran. Only applied
-        when ``ai_pilot_levelling`` is enabled.
-
+        Pilots level up one skill tier every few missions flown, starting from
+        the coalition's base skill and capped at the top tier. Levelling only
+        applies when the ``ai_pilot_levelling`` setting is enabled.
         """
-        if not self.settings.ai_pilot_levelling:
-            return self.base_skill
-        return skill_for_experience(pilot.record.xp, self.base_skill, self.settings)
+        levels = [
+            Skill.Average,
+            Skill.Good,
+            Skill.High,
+            Skill.Excellent,
+        ]
+        try:
+            current_level = levels.index(self.base_skill)
+        except ValueError:
+            current_level = 0
+        missions_for_skill_increase = 4
+        increase = pilot.record.missions_flown // missions_for_skill_increase
+        capped_increase = min(current_level + increase, len(levels) - 1)
+
+        if self.settings.ai_pilot_levelling:
+            new_level = capped_increase
+        else:
+            new_level = current_level
+
+        return levels[new_level]
 
     def rank_order(self, pilot: Pilot) -> tuple[int, int]:
         """Sort key: senior first, then most experienced within a rank.

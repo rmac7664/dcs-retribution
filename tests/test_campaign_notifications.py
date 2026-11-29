@@ -5,8 +5,7 @@ from types import SimpleNamespace
 from typing import Any
 from uuid import uuid4
 
-from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QLabel, QPushButton, QToolButton, QWidget
+from PySide6.QtWidgets import QLabel
 import pytest
 
 from game import notifications as n
@@ -67,22 +66,6 @@ def alerts(world: Any, monkeypatch: pytest.MonkeyPatch) -> Any:
     return w
 
 
-def test_initial_load_has_conditions_but_no_historical_event_flood(alerts: Any) -> None:
-    w = alerts
-    notices = n.refresh(w.game)
-    assert {notice.category for notice in notices} == {
-        "pilot_morale",
-        "weak_front",
-        "missile_no_target",
-    }
-    assert all(notice.recurring for notice in notices)
-    assert all(
-        "Enemy" not in notice.title or notice.category == "weak_front"
-        for notice in notices
-    )
-    assert n.refresh(w.game) == notices
-
-
 def test_mark_read_persists_but_conditions_reappear_next_turn(alerts: Any) -> None:
     w = alerts
     notices = n.refresh(w.game)
@@ -92,43 +75,11 @@ def test_mark_read_persists_but_conditions_reappear_next_turn(alerts: Any) -> No
     assert n.refresh(copied) == []
     copied.turn += 1
     again = n.refresh(copied)
+    # Morale alerts belong to Live Pilots, which a loaded campaign no longer has.
     assert {notice.category for notice in again} == {
         notice.category for notice in notices
-    }
+    } - {"pilot_morale"}
     assert not ({notice.id for notice in again} & {notice.id for notice in notices})
-
-
-def test_resolved_or_disabled_morale_conditions_disappear(alerts: Any) -> None:
-    w = alerts
-    w.pilot.morale = 50
-    assert not any(item.category == "pilot_morale" for item in n.refresh(w.game))
-    w.pilot.morale = -20
-    w.pilot.alive = False
-    assert not any(item.category == "pilot_morale" for item in n.refresh(w.game))
-    w.pilot.alive = True
-    w.game.settings.morale_enabled = False
-    assert not any(item.category == "pilot_morale" for item in n.refresh(w.game))
-
-
-def test_low_morale_uses_configured_bands(alerts: Any) -> None:
-    w = alerts
-    w.pilot.morale = 18
-    assert not any(item.category == "pilot_morale" for item in n.refresh(w.game))
-    w.game.settings.morale_state_shaken = 25
-    assert any(item.category == "pilot_morale" for item in n.refresh(w.game))
-
-
-@pytest.mark.parametrize(
-    "aircraft", ["A-10C Thunderbolt II (Suite 7)", "F/A-18C Hornet"]
-)
-def test_morale_notice_includes_squadron_aircraft(alerts: Any, aircraft: str) -> None:
-    w = alerts
-    w.roster.aircraft.display_name = aircraft
-    notice = next(item for item in n.refresh(w.game) if item.category == "pilot_morale")
-    assert notice.title == f"{w.pilot.name}: very low morale"
-    assert f"Test squadron · {aircraft} ·" in notice.detail
-    assert "Consider rest or leave." in notice.detail
-    assert notice.target_kind == "pilot" and notice.target_id == str(w.pilot.id)
 
 
 def test_captures_and_losses_are_unread_events_not_recurring_conditions(
@@ -282,88 +233,3 @@ def morale_popup(alerts: Any, controls: Any) -> Any:
     popup.close()
     bell.close()
     bell.deleteLater()
-
-
-def test_morale_alerts_start_collapsed_without_hiding_other_categories(
-    morale_popup: Any,
-) -> None:
-    p = morale_popup
-    toggles = p.popup.findChildren(QToolButton, "low-morale-toggle")
-    assert len(toggles) == 1
-    toggle = toggles[0]
-    assert toggle.text() == "Low morale (2)" and not toggle.isChecked()
-    assert toggle.arrowType() == Qt.ArrowType.RightArrow
-    content = p.popup.findChild(QWidget, "low-morale-notices")
-    assert content.isHidden()
-    assert len(content.findChildren(QPushButton)) == 4
-    titles = [
-        label.text() for label in p.popup.findChildren(QLabel) if label.isVisible()
-    ]
-    assert any("no assigned missile target" in text for text in titles)
-    assert any("Few ground units" in text for text in titles)
-    assert not any("very low morale" in text for text in titles)
-    assert len(p.bell.notices) == 4 and "4" in p.bell.accessibleName()
-    assert len(n.state(p.world.game).read) == 0
-
-
-def test_morale_expansion_survives_refresh_and_individual_dismissal(
-    morale_popup: Any,
-) -> None:
-    p = morale_popup
-    p.popup.findChild(QToolButton, "low-morale-toggle").click()
-    content = p.popup.findChild(QWidget, "low-morale-notices")
-    assert content.isVisible()
-    dismiss = next(
-        b for b in content.findChildren(QPushButton) if b.text() == "Mark as read"
-    )
-    dismiss.click()
-    toggle = p.popup.findChild(QToolButton, "low-morale-toggle")
-    assert toggle.isChecked() and toggle.text() == "Low morale (1)"
-    assert toggle.arrowType() == Qt.ArrowType.DownArrow
-    assert p.popup.findChild(QWidget, "low-morale-notices").isVisible()
-    assert len(p.bell.notices) == 3
-    p.world.game.turn += 1
-    p.bell.refresh()
-    toggle = p.popup.findChild(QToolButton, "low-morale-toggle")
-    assert toggle.isChecked() and toggle.text() == "Low morale (2)"
-    toggle.click()
-    p.popup.update_notices()
-    assert not p.popup.findChild(QToolButton, "low-morale-toggle").isChecked()
-    assert p.popup.findChild(QWidget, "low-morale-notices").isHidden()
-    for pilot in p.world.roster.current_roster:
-        pilot.morale = 50
-    p.bell.refresh()
-    assert p.popup.findChild(QToolButton, "low-morale-toggle") is None
-    assert len(p.bell.notices) == 2
-
-
-def test_expanded_morale_cards_show_the_aircraft(morale_popup: Any) -> None:
-    p = morale_popup
-    p.popup.findChild(QToolButton, "low-morale-toggle").click()
-    content = p.popup.findChild(QWidget, "low-morale-notices")
-    details = [
-        label.text() for label in content.findChildren(QLabel) if label.isVisible()
-    ]
-    assert sum("A-10C Thunderbolt II (Suite 7)" in text for text in details) == 2
-
-
-def test_grouped_morale_notice_still_navigates_to_its_pilot(morale_popup: Any) -> None:
-    p = morale_popup
-    p.popup.findChild(QToolButton, "low-morale-toggle").click()
-    content = p.popup.findChild(QWidget, "low-morale-notices")
-    next(b for b in content.findChildren(QPushButton) if b.text() == "Show").click()
-    assert len(p.shown) == 1 and p.shown[0].category == "pilot_morale"
-    assert p.shown[0] not in p.bell.notices
-    assert not p.popup.isVisible()
-
-
-def test_mark_all_as_read_includes_collapsed_morale_notices(morale_popup: Any) -> None:
-    p = morale_popup
-    next(
-        b for b in p.popup.findChildren(QPushButton) if b.text() == "Mark all as read"
-    ).click()
-    assert p.bell.notices == []
-    assert p.popup.findChild(QToolButton, "low-morale-toggle") is None
-    assert any(
-        label.text() == "No campaign alerts." for label in p.popup.findChildren(QLabel)
-    )

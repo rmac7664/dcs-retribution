@@ -811,7 +811,8 @@ class QLiberationWindow(QMainWindow):
         The roster opens its own on a double click; this is the way in for anything
         that has found him some other way.
         """
-        if self.game is None:
+        if self.game is None or not self.game.settings.live_pilots_enabled:
+            # The pilot record belongs to Live Pilots, which this build does not have.
             return
         game = self.game
         self._pilot_dialog = open_once(

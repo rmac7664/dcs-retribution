@@ -1431,6 +1431,16 @@ class MissionResultsProcessor:
             self._note_morale(pilot, morale_rules.DAMAGED_RETURN)
 
     def commit_pilot_experience(self, debriefing: Debriefing) -> None:
+        if not self.game.settings.live_pilots_enabled:
+            # As Retribution does: every pilot who flew logs the mission, which is
+            # what AI pilot levelling counts.
+            for ato in (self.game.blue.ato, self.game.red.ato):
+                for package in ato.packages:
+                    for flight in package.flights:
+                        for pilot in flight.roster.iter_pilots():
+                            if pilot is not None:
+                                pilot.record.missions_flown += 1
+            return
         self._note_damaged_return_morale(debriefing)
         earned, credited = self._experience_from_kills(debriefing)
         for pilot_id, xp in self._experience_from_damage(debriefing, credited).items():

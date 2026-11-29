@@ -4218,6 +4218,9 @@ class Settings:
         # updating our dict with that.
         new_state = Settings().__dict__
         new_state.update(self.deserialize_state_dict(state))
+        # Live Pilots has been removed from this build; a campaign that had it on
+        # carries on without it.
+        new_state["live_pilots_enabled"] = False
         self.__dict__.update(new_state)
         from game.groundmovement.settings import reconcile
         from game.plugins import LuaPluginManager
@@ -4528,8 +4531,16 @@ class Settings:
     @classmethod
     def _user_fields(cls) -> Iterator[Field[Any]]:
         for settings_field in fields(cls):
-            if SETTING_DESCRIPTION_KEY in settings_field.metadata:
-                yield settings_field
+            if SETTING_DESCRIPTION_KEY not in settings_field.metadata:
+                continue
+            if (
+                settings_field.metadata[SETTING_DESCRIPTION_KEY].page
+                == LIVE_PILOTS_PAGE
+            ):
+                # Live Pilots has been removed from this build. Its options are kept
+                # only so that campaigns saved with them still load.
+                continue
+            yield settings_field
 
     @staticmethod
     def default_json(obj: Any) -> Any:

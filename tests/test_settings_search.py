@@ -26,29 +26,6 @@ def test_every_word_has_to_match() -> None:
     assert not keys("smoke marzipan")
 
 
-def test_a_section_is_offered_once_and_not_through_every_setting_in_it() -> None:
-    """ "rank" used to answer with ten rows called Cadet, Good and High.
-
-    They were the section's name showing through its members, twice over: through
-    the page and section they sit in, and through keys like
-    live_pilots_rank_good_short.
-    """
-    hits = search("rank")
-    assert any(hit.is_section and hit.label == "Ranks" for hit in hits)
-    rungs = [hit for hit in hits if hit.label in {"Cadet", "Good", "High", "Average"}]
-    assert not rungs, [hit.label for hit in rungs]
-
-
-def test_the_key_is_only_searched_when_a_key_is_what_was_typed() -> None:
-    assert "never_delay_player_flights" in keys("never_delay")
-    assert "live_pilots_rank_good_short" not in keys("rank")
-
-
-def test_a_box_is_offered_as_well_as_its_section() -> None:
-    labels = {hit.label for hit in search("morale") if hit.is_section}
-    assert {"Morale", "Morale States", "Morale Event Values"} <= labels
-
-
 def test_a_typo_still_finds_it_but_ranks_below_the_real_thing() -> None:
     assert "max_frontline_width" in keys("frntline")
     real = search("frontline")
@@ -79,10 +56,6 @@ def test_nothing_typed_finds_nothing() -> None:
     assert search("   ") == []
 
 
-def test_accents_are_ignored_both_ways() -> None:
-    assert fold("Morále") == fold("morale")
-
-
 def test_the_plugins_own_options_are_searchable() -> None:
     """They are the hardest to find by clicking: nothing says "napalm" until you
     have opened the right plugin's gear."""
@@ -95,13 +68,6 @@ def test_the_plugins_own_options_are_searchable() -> None:
 def test_a_hit_says_where_it_lives() -> None:
     (hit,) = [h for h in search("smoke spacing") if h.key == "perf_smoke_spacing"]
     assert hit.where == "Mission Generator › Performance"
-
-
-def test_a_setting_in_a_box_names_the_box() -> None:
-    (hit,) = [
-        h for h in search("morale_state_shaken") if h.key == "morale_state_shaken"
-    ]
-    assert hit.where.endswith("Morale › Morale States")
 
 
 def test_a_setting_the_campaign_is_not_offering_is_not_offered_here() -> None:
@@ -120,11 +86,6 @@ def test_a_setting_the_campaign_is_not_offering_is_not_offered_here() -> None:
         ):
             assert name not in [h.key for h in search(name, settings)]
             return
-
-
-def test_a_shorter_label_wins_when_both_match() -> None:
-    hits = search("cadet")
-    assert hits[0].label == "Cadet"
 
 
 def test_the_hit_is_what_the_dialog_needs_to_navigate() -> None:

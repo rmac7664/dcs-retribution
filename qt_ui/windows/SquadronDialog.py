@@ -1406,6 +1406,9 @@ class SquadronDialog(QDialog):
         dead man's record is most of what there is to read about him."""
         if not index.isValid():
             return
+        if not self.squadron.coalition.game.settings.live_pilots_enabled:
+            # The pilot record belongs to Live Pilots, which this build does not have.
+            return
         pilot = model.pilot_at_index(index)
         dialog = open_once(
             f"pilot:{pilot.id}",
