@@ -83,9 +83,13 @@ class TurbulenceData:
         )
 
 
+# Theater folders that were renamed, keyed by the old name campaign files may use.
+RENAMED_THEATERS = {"falklands": "south atlantic"}
+
+
 class TheaterLoader:
     def __init__(self, name: str) -> None:
-        self.name = name
+        self.name = RENAMED_THEATERS.get(name.lower(), name)
         self.descriptor_path = THEATER_RESOURCE_DIR / self.name / "info.yaml"
 
     @classmethod

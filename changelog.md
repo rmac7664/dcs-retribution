@@ -123,6 +123,7 @@
 * **[UI]** Double-clicking a log entry that names a base or site moves the map to it, without zooming.
 
 ## Fixes
+* **[Campaigns]** Campaigns that name the Falklands theater load again after it was renamed South Atlantic.
 * **[Planning]** Carriers get one BARCAP per rotation like other bases, instead of two at the same time.
 * **[UI]** Opening a SAM site from a campaign saved before ground movement existed no longer raises an error.
 * **[Kneeboard]** The strike page lists weapons to destroy each target in a table of its own, so long weapon names no longer run off the page.
