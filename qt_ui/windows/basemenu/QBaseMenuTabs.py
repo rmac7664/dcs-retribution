@@ -19,7 +19,6 @@ from qt_ui.windows.basemenu.DepartingConvoysMenu import DepartingConvoysMenu
 from qt_ui.windows.basemenu.airfield.QAirfieldCommand import QAirfieldCommand
 from qt_ui.windows.basemenu.ground_forces.QGroundForcesHQ import QGroundForcesHQ
 from qt_ui.windows.basemenu.intel.QIntelInfo import QIntelInfo
-from qt_ui.windows.basemenu.QWarehouseInfo import QWarehouseInfo
 from qt_ui.windows.mission.QPlannedFlightsView import QPlannedFlightsView
 
 
@@ -37,11 +36,6 @@ class QBaseMenuTabs(QTabWidget):
         self.game_model = game_model
         self.sections: dict[str, int] = {}
         self._build(cp, game_model)
-        game = game_model.game
-        warehouses = getattr(game, "warehouse_logistics", None)
-        if warehouses is not None and warehouses.is_managed(cp, game.settings):
-            self.warehouse = QWarehouseInfo(cp, game)
-            self._add(self.warehouse, "Logistics")
 
     def _build(self, cp: ControlPoint, game_model: GameModel) -> None:
         game = game_model.game

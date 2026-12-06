@@ -1,4 +1,4 @@
-"""Generates resources/warehouse/launcher_munitions.json.
+"""Generates resources/munitions/launcher_munitions.json.
 
 The DCS warehouse counts individual munitions ("weapons.missiles.AIM_120C"), while
 Retribution loadouts are built from launcher CLSIDs ("LAU-115 with 2 x AIM-120C"). This
@@ -6,12 +6,12 @@ script builds the bridge between the two from a checkout of the DCS Lua datamine
 (https://github.com/Quaggles/dcs-lua-datamine), which mirrors DCS' own launcher and
 weapon tables after every DCS update.
 
-    python resources/tools/generate_warehouse_munitions.py <path to dcs-lua-datamine>
+    python resources/tools/generate_launcher_munitions.py <path to dcs-lua-datamine>
 
 Only stock DCS content is covered by the datamine. Mod weapons, and anything this script
 can't resolve, are learned at runtime instead: the mission script reports what each
 aircraft actually carried at spawn and Retribution fills in the gaps (see
-game/warehouse/munitions.py).
+game/data/munitions.py).
 
 Re-run this after DCS updates that add or change weapons.
 """
@@ -30,7 +30,7 @@ from typing import Any, Optional
 import lupa  # type: ignore[import-untyped]
 
 ROOT = Path(__file__).resolve().parents[2]
-OUTPUT = ROOT / "resources" / "warehouse" / "launcher_munitions.json"
+OUTPUT = ROOT / "resources" / "munitions" / "launcher_munitions.json"
 MOOSE = ROOT / "resources" / "plugins" / "base" / "Moose.lua"
 
 # Second element of a weapon wsType -> warehouse resource category.

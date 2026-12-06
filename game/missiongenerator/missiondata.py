@@ -18,7 +18,6 @@ if TYPE_CHECKING:
     from game.radio.tacan import TacanChannel
     from game.theater.player import Player
     from game.utils import Distance
-    from game.warehouse.plan import MissionWarehousePlan
     from uuid import UUID
 
 
@@ -66,20 +65,6 @@ class CarrierInfo(UnitInfo):
 
 
 @dataclass
-class ReplenishmentShipInfo:
-    """A replenishment ship sailing to a carrier, for the warehouse script."""
-
-    group_name: str
-    unit_name: str
-    #: Unit name of the carrier (or LHA) it supplies; also its DCS airbase name.
-    carrier_unit_name: str
-    #: The carrier's control point ID.
-    carrier_cp_id: str
-    munitions: dict[str, int]
-    fuel_kg: float
-
-
-@dataclass
 class JtacInfo(UnitInfo):
     """JTAC information."""
 
@@ -104,9 +89,6 @@ class CargoInfo:
     unit_type: str = field(default_factory=str)
     spawn_zone: str = field(default_factory=str)
     amount: int = field(default=1)
-    #: Supply pallets (game/warehouse): their own crate weight; spawned and tracked
-    #: by the warehouse script rather than CTLD's airlift crates.
-    supply_weight: int = field(default=0)
 
 
 @dataclass
@@ -136,7 +118,6 @@ class MissionData:
     awacs: list[AwacsInfo] = field(default_factory=list)
     runways: list[RunwayData] = field(default_factory=list)
     carriers: list[CarrierInfo] = field(default_factory=list)
-    replenishment_ships: list[ReplenishmentShipInfo] = field(default_factory=list)
     flights: list[FlightData] = field(default_factory=list)
     packages: dict[int, list[FlightData]] = field(default_factory=dict)
     tankers: list[TankerInfo] = field(default_factory=list)
@@ -146,8 +127,6 @@ class MissionData:
     cp_stack: dict[UUID, Distance] = field(default_factory=dict)
     player_frontline_groups: list[FrontlineUnitGroupsInfo] = field(default_factory=list)
     enemy_frontline_groups: list[FrontlineUnitGroupsInfo] = field(default_factory=list)
-    #: Present when base logistics (limited warehouses) is enabled.
-    warehouse_plan: Optional[MissionWarehousePlan] = None
     #: What DCS-ATC listens on, when it's installed (Saved Games\\DCS-ATC).
     dcs_atc: Optional[DcsAtcFrequencies] = None
     #: Carrier name -> Red Crown frequency (its escort cruiser/destroyer group),

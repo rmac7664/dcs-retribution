@@ -420,8 +420,6 @@ class MissionResultsProcessor:
             # First: a capture moves a base's squadrons away and the motorpools are
             # redrawn, and the High Command needs both as they were in the mission.
             self.note_high_command_orders(debriefing)
-            with logged_duration("commit_warehouse_logistics"):
-                self.commit_warehouse_logistics(debriefing)
             with logged_duration("commit_air_losses"):
                 self.commit_air_losses(debriefing)
             with logged_duration("commit_pilot_experience"):
@@ -505,21 +503,6 @@ class MissionResultsProcessor:
                 self.game.opfor_high_command.note_results(self.game, debriefing)
         except Exception:
             logging.exception("Could not check the High Command's orders")
-
-    def commit_warehouse_logistics(self, debriefing: Debriefing) -> None:
-        if not self.game.settings.logistics_enabled:
-            return
-        self.game.warehouse_logistics.apply_airlift_deliveries(
-            self.game, debriefing, debriefing.state_data.warehouse_logistics
-        )
-        self.game.warehouse_logistics.apply_replenishment(
-            self.game, debriefing, debriefing.state_data.warehouse_logistics
-        )
-        self.game.warehouse_logistics.apply_mission_results(
-            self.game,
-            debriefing.state_data.warehouse_logistics,
-            debriefing.state_data.mission_ended,
-        )
 
     def commit_air_losses(self, debriefing: Debriefing) -> None:
         for loss in debriefing.air_losses.losses:
@@ -1525,10 +1508,6 @@ class MissionResultsProcessor:
                     transfer.kill_unit(unit_type)
                     logging.info(f"{unit_type} destroyed in {airlift_name}")
                 except KeyError:
-                    if getattr(transfer, "supplies", None) is not None:
-                        # A supply run settled already (e.g. CTLD crates): its
-                        # cargo was delivered or returned before the loss.
-                        continue
                     logging.exception(
                         f"Found killed {unit_type} in {airlift_name} but that airlift "
                         "has none available."

@@ -32,7 +32,6 @@ from game.theater import Airfield
 from game.theater.bullseye import Bullseye
 from game.theater.theatergroundobject import MotorpoolGroundObject
 from game.unitmap import UnitMap
-from game.warehouse.plan import MissionWarehousePlan
 from .briefinggenerator import BriefingGenerator, MissionInfoGenerator
 from .cargoshipgenerator import CargoShipGenerator
 from .convoygenerator import ConvoyGenerator
@@ -46,7 +45,6 @@ from .kneeboard import KneeboardGenerator
 from .luagenerator import LuaGenerator
 from .missiondata import MissionData
 from .rebelliongenerator import RebellionGenerator
-from .replenishmentshipgenerator import ReplenishmentShipGenerator
 from .motorpoolpopulator import MotorpoolPopulator
 from .tgogenerator import TgoGenerator
 from .prerequisites import generate_events as generate_prerequisite_events
@@ -146,18 +144,12 @@ class MissionGenerator:
 
         ConvoyGenerator(self.mission, self.game, self.unit_map).generate()
         CargoShipGenerator(self.mission, self.game, self.unit_map).generate()
-        # After the carriers (tgo_generator), which the ships sail to.
-        ReplenishmentShipGenerator(
-            self.mission, self.game, self.unit_map, self.mission_data
-        ).generate()
 
         self.generate_destroyed_units()
 
         # Generate ground conflicts first so the JTACs get the first laser code (1688)
         # rather than the first player flight with a TGP.
         self.generate_ground_conflicts()
-        # Loadouts are fitted to base stock as the aircraft are generated.
-        self.mission_data.warehouse_plan = MissionWarehousePlan.create(self.game)
         self.generate_air_units(tgo_generator)
         for coalition in self.game.coalitions:
             generate_prerequisite_events(
@@ -190,10 +182,6 @@ class MissionGenerator:
 
         namegen.reset_numbers()
         self.generate_warehouses()
-        if (plan := self.mission_data.warehouse_plan) is not None:
-            plan.apply_to_mission(self.mission, self.mission_data)
-            self.game.warehouse_logistics.pending_plan = plan
-
         # Each aircraft has to name the cartridge it takes, and that has to be in the
         # mission before it is written.
         if self.game.settings.dtc_cartridge:

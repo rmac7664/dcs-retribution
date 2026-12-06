@@ -33,7 +33,6 @@ if TYPE_CHECKING:
     from game.ato.flight import Flight
     from game.sim.simulationresults import SimulationResults
     from game.transfers import CargoShip
-    from game.warehouse.state import SupplyShip
     from game.unitmap import (
         AirliftUnits,
         ConvoyUnit,
@@ -141,8 +140,6 @@ class StateData:
     #: Mangled names of bases that were captured during the mission.
     base_capture_events: List[str]
 
-    #: Fuel/munition use and DCS warehouse data reported by the logistics script.
-    warehouse_logistics: Dict[str, Any] = field(default_factory=dict)
     #: Structured S_EVENT_KILL records ({target, initiator, initiator_type,
     #: initiator_player, weapon}), used to attribute air losses in the UI feed.
     kill_details: List[Any] = field(default_factory=list)
@@ -188,7 +185,7 @@ class StateData:
 
     def __setstate__(self, state: dict[str, Any]) -> None:
         self.__dict__.update(state)
-        for retired in ("afac_discoveries", "afac_marks"):
+        for retired in ("afac_discoveries", "afac_marks", "warehouse_logistics"):
             self.__dict__.pop(retired, None)
         object.__setattr__(self, "aircraft_damage", state.get("aircraft_damage", {}))
         object.__setattr__(
@@ -196,9 +193,6 @@ class StateData:
         )
         object.__setattr__(
             self, "persistent_health", state.get("persistent_health", {})
-        )
-        object.__setattr__(
-            self, "warehouse_logistics", state.get("warehouse_logistics", {})
         )
 
     @classmethod
@@ -284,7 +278,6 @@ class StateData:
             killed_ground_units=killed_ground_units,
             destroyed_statics=data.get("destroyed_objects_positions", []),
             base_capture_events=data.get("base_capture_events", []),
-            warehouse_logistics=data.get("warehouse_logistics") or {},
             kill_details=data.get("kill_details", []),
             hit_details=data.get("hit_details", []),
             model_time=data.get("model_time"),
@@ -739,15 +732,6 @@ class Debriefing:
                 enemy_losses.append(aircraft)
         return AirLosses(player_losses, enemy_losses)
 
-    def replenishment_ships_lost(self) -> List[SupplyShip]:
-        """Carrier replenishment ships sunk in the mission (with their cargo)."""
-        lost: List[SupplyShip] = []
-        for unit_name in self.state_data.killed_ground_units:
-            ship = self.unit_map.replenishment_ship(unit_name)
-            if ship is not None and not any(ship is s for s in lost):
-                lost.append(ship)
-        return lost
-
     def dead_ground_units(self) -> GroundLosses:
         losses = GroundLosses()
         untracked: List[str] = []
@@ -850,10 +834,6 @@ class Debriefing:
             # one summary instead of a line each: per-unit logging here floods
             # the handlers (a file stat + flush per line, plus the log-window UI
             # hook) and froze the debrief for ~20s on busy missions.
-            if self.unit_map.replenishment_ship(unit_name) is not None:
-                # Handled by the logistics system (replenishment_ships_lost).
-                continue
-
             untracked.append(unit_name)
 
         lost = {

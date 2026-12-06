@@ -50,7 +50,6 @@ from game.settings import (
     TextOption,
 )
 from game.settings.ISettingsContainer import SettingsContainer
-from game.settings.settings import LOGISTICS_SECTION
 from game.settings.settings import (
     LIVE_PILOTS_FRIENDSHIP_SECTION,
     LIVE_PILOTS_HARDENING_SECTION,
@@ -128,19 +127,6 @@ class CheatSettingsBox(QGroupBox):
             )
         )
 
-        # Main supply base
-        self.main_base_cheat_checkbox = QCheckBox()
-        self.main_base_cheat_checkbox.setChecked(sc.settings.enable_main_base_cheat)
-        self.main_base_cheat_checkbox.toggled.connect(apply_settings)
-        # Only meaningful with logistics on (main supply bases).
-        if sc.settings.logistics_enabled:
-            self.main_layout.addLayout(
-                QLabeledWidget(
-                    "Enable Main Supply Base Change Cheat:",
-                    self.main_base_cheat_checkbox,
-                )
-            )
-
         # Instant transfer
         self.transfer_cheat_checkbox = QCheckBox()
         self.transfer_cheat_checkbox.setChecked(sc.settings.enable_transfer_cheat)
@@ -204,10 +190,6 @@ class CheatSettingsBox(QGroupBox):
     @property
     def enable_runway_state_cheat(self) -> bool:
         return self.base_runway_state_cheat_checkbox.isChecked()
-
-    @property
-    def enable_main_base_cheat(self) -> bool:
-        return self.main_base_cheat_checkbox.isChecked()
 
     @property
     def enable_air_wing_cheats(self) -> bool:
@@ -1039,44 +1021,7 @@ class AutoSettingsGroup(QGroupBox):
         super().__init__(section)
         self.section = section
         self.layout = AutoSettingsLayout(page, section, sc, write_full_settings)
-        if section == LOGISTICS_SECTION:
-            outer = QVBoxLayout()
-            outer.addLayout(self._preset_row(sc, write_full_settings))
-            outer.addLayout(self.layout)
-            self.setLayout(outer)
-        else:
-            self.setLayout(self.layout)
-
-    @staticmethod
-    def _preset_row(
-        sc: SettingsContainer, write_full_settings: Callable[[], None]
-    ) -> QHBoxLayout:
-        """Light / Realistic / Hardcore logistics presets."""
-        from game.warehouse.presets import DESCRIPTIONS, PRESETS, apply_preset
-
-        row = QHBoxLayout()
-        row.addWidget(QLabel("Preset:"))
-        choice = QComboBox()
-        for name in PRESETS:
-            choice.addItem(name)
-            choice.setItemData(
-                choice.count() - 1, DESCRIPTIONS[name], Qt.ItemDataRole.ToolTipRole
-            )
-        choice.setCurrentText("Realistic")
-        row.addWidget(choice)
-        apply = QPushButton("Apply preset")
-
-        def on_apply() -> None:
-            apply_preset(sc.settings, choice.currentText())
-            updater = getattr(sc, "update_from_settings", None)
-            if updater is not None:
-                updater()
-            write_full_settings()
-
-        apply.clicked.connect(on_apply)
-        row.addWidget(apply)
-        row.addStretch()
-        return row
+        self.setLayout(self.layout)
 
     def hide_frame(self) -> None:
         """Drop the box, keeping the name for whoever is indexing us.
@@ -1660,7 +1605,6 @@ class QSettingsWidget(QtWidgets.QWizardPage, SettingsContainer):
         self.settings.enable_runway_state_cheat = (
             self.cheat_options.enable_runway_state_cheat
         )
-        self.settings.enable_main_base_cheat = self.cheat_options.enable_main_base_cheat
         self.settings.enable_air_wing_adjustments = (
             self.cheat_options.enable_air_wing_cheats
         )
@@ -1746,9 +1690,6 @@ class QSettingsWidget(QtWidgets.QWizardPage, SettingsContainer):
         )
         self.cheat_options.base_runway_state_cheat_checkbox.setChecked(
             self.settings.enable_runway_state_cheat
-        )
-        self.cheat_options.main_base_cheat_checkbox.setChecked(
-            self.settings.enable_main_base_cheat
         )
         self.cheat_options.air_wing_adjustments_checkbox.setChecked(
             self.settings.enable_air_wing_adjustments

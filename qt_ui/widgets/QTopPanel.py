@@ -126,12 +126,6 @@ class QTopPanel(QFrame):
         style_button(self.transfers)
         self.transfers.clicked.connect(self.open_transfers)
 
-        self.logistics = QPushButton("Logistics")
-        self.logistics.setDisabled(True)
-        style_button(self.logistics)
-        self.logistics.setToolTip("Every base's supply situation on one page")
-        self.logistics.clicked.connect(self.open_logistics)
-
         # The debriefing is modal and easily lost behind the main window on an alt-tab,
         # or closed before it has been read. This puts it back.
         self.debriefing = QPushButton("Debriefing")
@@ -167,7 +161,6 @@ class QTopPanel(QFrame):
             self.playable,
             self.transfers,
             self.debriefing,
-            self.logistics,
             self.ai_status_button,
             self.passTurnButton,
             self.proceedButton,
@@ -207,7 +200,7 @@ class QTopPanel(QFrame):
         dialogs.setContentsMargins(0, 0, 0, 0)
         dialogs.setSpacing(8)
         self.transfers.hide()
-        for widget in (self.air_wing, self.playable, self.logistics, self.debriefing):
+        for widget in (self.air_wing, self.playable, self.debriefing):
             dialogs.addWidget(widget)
         dialogs.addWidget(self.ai_status_button)
         self.layout.addLayout(dialogs)
@@ -269,7 +262,6 @@ class QTopPanel(QFrame):
         self.air_wing.setEnabled(True)
         self.playable.setEnabled(True)
         self.transfers.setEnabled(True)
-        self.update_logistics_button(game)
         self.refresh_debriefing_button()
 
         # The hidden conditions widget still does the work: it owns the icon, the
@@ -313,20 +305,6 @@ class QTopPanel(QFrame):
         self.air_wing_dialog = open_once(
             "air-wing", lambda: AirWingDialog(self.game_model, self.window())
         )
-
-    def update_logistics_button(self, game: Optional[Game]) -> None:
-        """The Logistics button only shows when the logistics option is on."""
-        enabled = game is not None and game.settings.logistics_enabled
-        self.logistics.setVisible(enabled)
-        self.logistics.setEnabled(enabled)
-
-    def open_logistics(self):
-        from qt_ui.windows.QLogisticsOverview import QLogisticsOverview
-
-        if self.game is None:
-            return
-        self.dialog = QLogisticsOverview(self.game, self.window())
-        self.dialog.show()
 
     def open_playable_aircraft(self) -> None:
         from qt_ui.windows.playable import PlayableAircraftDialog
@@ -378,11 +356,6 @@ class QTopPanel(QFrame):
         self.ai_dialog = open_once("opfor-ai", lambda: OpforAiDialog(self.window()))
 
     def passTurn(self):
-        from qt_ui.windows.QMainBaseDialog import QMainBaseDialog
-
-        if QMainBaseDialog.needed(self.game):
-            if QMainBaseDialog(self.game, self).exec() != QDialog.DialogCode.Accepted:
-                return
         with logged_duration("Skipping turn"):
             self.game.pass_turn(no_action=True)
             GameUpdateSignal.get_instance().updateGame(self.game)

@@ -31,13 +31,9 @@ from game.utils import meters, nautical_miles
 if TYPE_CHECKING:
     from game import Game
     from game.transfers import CargoShip, Convoy, MultiGroupTransport, TransportMap
-    from game.warehouse.targets import ReplenishmentShipTarget
 
 MissionTargetType = TypeVar("MissionTargetType", bound=MissionTarget)
 TransportT = TypeVar("TransportT", bound="MultiGroupTransport")
-
-#: Enemy supply runs to bases this close to a front line are worth attacking.
-REAR_SUPPLY_RANGE = nautical_miles(150)
 
 
 class ObjectiveFinder:
@@ -141,85 +137,6 @@ class ObjectiveFinder:
         targets = sorted(targets, key=operator.itemgetter(1))
         for target, _range in targets:
             yield target
-
-    def supply_depot_targets(self) -> Iterator[BuildingGroundObject]:
-        """Buildings that make enemy bases supply depots, most valuable stock first.
-
-        With supply lines, new munitions are only bought at depots: rear bases with a
-        live ammo depot, fuel depot, factory or warehouse. Destroying those buildings
-        stops the base buying, and what it holds no longer reaches the front.
-        """
-        settings = self.game.settings
-        if not (settings.logistics_enabled and settings.logistics_supply_lines):
-            return
-        from game.warehouse.supply import DEPOT_CATEGORIES, SupplyPlanner, stock_value
-
-        state = self.game.warehouse_logistics
-        ranked: list[tuple[float, str, BuildingGroundObject]] = []
-        for cp in self.enemy_control_points():
-            if isinstance(cp, (OffMapSpawn, NavalControlPoint)):
-                continue
-            if not SupplyPlanner.is_depot(cp):
-                continue
-            value = stock_value(state, cp, settings)
-            for tgo in cp.ground_objects:
-                if (
-                    isinstance(tgo, BuildingGroundObject)
-                    and tgo.category in DEPOT_CATEGORIES
-                    and not tgo.is_dead
-                ):
-                    ranked.append((value, tgo.name, tgo))
-        ranked.sort(key=lambda r: (-r[0], r[1]))
-        seen: set[str] = set()
-        for _value, name, tgo in ranked:
-            if name not in seen:
-                seen.add(name)
-                yield tgo
-
-    def threatened_supply_destinations(self) -> Iterator[ControlPoint]:
-        """Friendly bases receiving supply runs that enemy fighters can reach."""
-        if not self.game.settings.logistics_enabled:
-            return
-        from game.warehouse.supply import iter_supply_transfers
-
-        threats = self.game.threat_zone_for(self.is_player.opponent)
-        seen: set[ControlPoint] = set()
-        coalition = self.game.coalition_for(self.is_player)
-        for transfer in iter_supply_transfers(coalition):
-            cp = transfer.destination
-            if cp in seen or isinstance(cp, (OffMapSpawn, NavalControlPoint)):
-                continue
-            seen.add(cp)
-            if threats.threatened_by_aircraft(cp):
-                yield cp
-
-    def logistics_needing_cover(self) -> Iterator[tuple[ControlPoint, int]]:
-        """Own logistics enemy fighters can reach: (base, extra BARCAPs).
-
-        The main supply base gets cover if enemy aircraft can reach it, and a carrier
-        or LHA with a replenishment ship on its way gets an extra BARCAP so the ship
-        is covered on its approach.
-        """
-        if not self.game.settings.logistics_enabled:
-            return
-        from game.warehouse.supply import main_base
-
-        threats = self.game.threat_zone_for(self.is_player.opponent)
-        hub = main_base(self.game, self.is_player)
-        if (
-            hub is not None
-            and not isinstance(hub, OffMapSpawn)
-            and threats.threatened_by_aircraft(hub)
-        ):
-            yield hub, 1
-        state = self.game.warehouse_logistics
-        for cp in self.friendly_control_points():
-            if not isinstance(cp, NavalControlPoint):
-                continue
-            if any(True for _ in state.ships_bound_for(cp)) and (
-                threats.threatened_by_aircraft(cp)
-            ):
-                yield cp, 1
 
     def motorpool_targets(self) -> Iterator[MotorpoolGroundObject]:
         """Iterates over enemy motorpool depots worth striking this turn.
@@ -327,23 +244,12 @@ class ObjectiveFinder:
             self.game.coalition_for(self.is_player.opponent).transfers.cargo_ships
         )
 
-    def replenishment_ships(self) -> Iterator[ReplenishmentShipTarget]:
-        from game.warehouse.targets import enemy_replenishment_ships
-
-        yield from enemy_replenishment_ships(self.game, self.is_player)
-
     def _enemy_transports(
         self, transports: TransportMap[TransportT]
     ) -> Iterator[TransportT]:
-        """The enemy's transports worth attacking.
-
-        Anything heading for a front-line base, plus supply runs carrying fuel and
-        munitions to bases within REAR_SUPPLY_RANGE of a front line, so cutting supply
-        lines behind the front pays without sending strikes deep into the rear.
-        """
+        """The enemy's transports heading for a front-line base."""
         seen: set[int] = set()
-        front_lines = list(self.front_lines())
-        for front_line in front_lines:
+        for front_line in self.front_lines():
             for transport in transports.travelling_to(
                 front_line.control_point_hostile_to(self.is_player)
             ):
@@ -352,20 +258,6 @@ class ObjectiveFinder:
                 if id(transport) not in seen:
                     seen.add(id(transport))
                     yield transport
-        if not getattr(self.game.settings, "logistics_enabled", False):
-            return
-        reach = REAR_SUPPLY_RANGE.meters
-        for transport in transports:
-            if id(transport) in seen or transport.is_friendly(self.is_player):
-                continue
-            if not any(t.supplies is not None for t in transport.transfers):
-                continue
-            destination = transport.destination.position
-            if any(
-                destination.distance_to_point(f.position) <= reach for f in front_lines
-            ):
-                seen.add(id(transport))
-                yield transport
 
     def friendly_control_points(self) -> Iterator[ControlPoint]:
         """Iterates over all friendly control points."""

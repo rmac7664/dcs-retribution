@@ -6,11 +6,12 @@ background: explain things plainly, without jargon.
 ## Branches
 
 - **Never commit to `dev`.** It mirrors upstream dcs-retribution/dcs-retribution.
-- **`logistics`** holds the logistics mod. It is what goes to the Retribution devs.
-- **`personal/my-tweaks`** holds Reid's own additions (DCS Escalation merged in,
-  DCS-ATC radio presets, Carrier Deck Clear, ATO timeline, KC-135 speed, state.json
-  path). It is built on top of `logistics`; bring logistics fixes in by
-  cherry-picking them.
+- **`logistics`** holds the logistics mod. It is what goes to the Retribution devs,
+  and is kept entirely separate from the personal build.
+- **`personal/my-tweaks`** holds Reid's own additions (the AI commander and UI from
+  DCS Escalation, DCS-ATC radio presets, Carrier Deck Clear, ATO timeline, KC-135
+  speed, state.json path). It is built on `dev` and does not contain the logistics
+  system; don't bring logistics changes into it.
 - Personal changes never go into `logistics` or upstream.
 - Keep to these two working branches. A temporary branch is fine for a large job,
   but fold it back and delete it afterwards.

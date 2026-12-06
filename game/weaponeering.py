@@ -294,10 +294,9 @@ def for_carried(
 
 def catalog_for(game: Any) -> Any:
     """The munitions catalog that says what each pylon carries."""
-    from game.warehouse.munitions import MunitionCatalog
+    from game.data.munitions import MunitionCatalog
 
-    state = getattr(game, "warehouse_logistics", None)
-    return MunitionCatalog(getattr(state, "learned", {}) or {})
+    return MunitionCatalog({})
 
 
 def summary_for_flights(

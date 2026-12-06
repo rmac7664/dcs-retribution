@@ -78,7 +78,6 @@ from game.utils import meters, nautical_miles
 
 if TYPE_CHECKING:
     from game import Game
-    from game.warehouse.supply import SupplyLoad
     from game.sim import GameUpdateEvents
     from game.squadrons import Squadron
     from game.theater import Coalition, TheaterGroundObject
@@ -174,25 +173,8 @@ class TransferOrder:
     request_airflift: bool = field(default=False)
     ground_blocked_reason: str = ""
 
-    #: Fuel and munitions carried by a supply order (see game/warehouse/supply.py).
-    #: The units of a supply order are its cargo trucks; they are never commissioned.
-    supplies: Optional[SupplyLoad] = field(default=None)
-
-    #: Turns in a row this order found no transport (see game/warehouse/supply.py).
-    stalled_turns: int = field(default=0)
-
-    #: Set when a ship or convoy's munitions were switched to air delivery this turn
-    #: (see game/warehouse/airswitch.py), so the switch can be undone.
-    air_switch: Optional[Any] = field(default=None)
-
     def __str__(self) -> str:
         """Returns the text that should be displayed for the transfer."""
-        if self.supplies is not None:
-            side = "Supply run" if self.player.is_blue else "Enemy supply run"
-            return (
-                f"{side} of {self.supplies.describe()} from {self.origin.name} to "
-                f"{self.destination.name}"
-            )
         count = self.size
         origin = self.origin.name
         destination = self.destination.name
@@ -245,12 +227,6 @@ class TransferOrder:
         return self.destination == self.position or not self.size
 
     def disband_at(self, location: ControlPoint) -> None:
-        if self.supplies is not None:
-            from game.warehouse.supply import deliver
-
-            deliver(self, location)
-            self.units.clear()
-            return
         logging.info(f"Units halting at {location}.")
         if self.departed:
             # Never left, never debited: handing them over would create copies.
@@ -361,33 +337,6 @@ class Airlift(Transport):
         )
 
 
-def reassign_cargo(game: Game, flight: Flight, next_stop: ControlPoint) -> int:
-    """Puts `flight`'s cargo on it, trimmed to what its aircraft can carry.
-
-    Used when a transport flight is replaced by one of another aircraft type (its
-    squadron was changed): a UH-60 flight can't carry a CH-47 flight's load. What
-    doesn't fit is split off and waits for the next transport. Returns how many
-    trucks, pallets or units were left behind.
-    """
-    from game.warehouse.supply import carriers_per_aircraft, fit_pallets
-
-    cargo = flight.cargo
-    if cargo is None:
-        return 0
-    fit_pallets(cargo, flight.unit_type)
-    capacity = carriers_per_aircraft(cargo, flight.unit_type) * flight.count
-    carried = cargo
-    left_behind = 0
-    if 0 < capacity < cargo.size:
-        transfers = game.coalition_for(cargo.player).transfers
-        carried = transfers.split_transfer(cargo, capacity)
-        left_behind = cargo.size
-        cargo.transport = None  # waits for the next transport
-        flight.cargo = carried
-    carried.transport = Airlift(carried, flight, next_stop)
-    return left_behind
-
-
 class AirliftPlanner:
     #: Maximum range from for any link in the route of takeoff, pickup, dropoff, and RTB
     #: for a helicopter to be considered for airlift. Total route length is not
@@ -413,20 +362,6 @@ class AirliftPlanner:
             return False
         if not self.next_stop.can_operate(unit_type):
             return False
-        game = getattr(self, "game", None)
-        if game is not None and game.settings.logistics_enabled:
-            from game.warehouse.supply import fits_parking
-
-            # A transport plane needs a parking spot it fits at each stop away
-            # from home, or it has nowhere to go after landing.
-            load_at = self.transfer.position
-            if load_at is not airfield and not fits_parking(load_at, unit_type):
-                return False
-            if self.next_stop is not airfield and not fits_parking(
-                self.next_stop, unit_type
-            ):
-                return False
-
         # Cargo planes have no maximum range.
         if not unit_type.dcs_unit_type.helicopter:
             return True
@@ -466,85 +401,16 @@ class AirliftPlanner:
                     candidates.append(squadron)
         return candidates
 
-    @staticmethod
-    def _can_fly(squadron: Squadron) -> bool:
-        return bool(squadron.untasked_aircraft and squadron.has_available_pilots)
-
-    def _flight_capacity(self, squadron: Squadron) -> tuple[float, int]:
-        """(what one aircraft carries, most aircraft one flight can have).
-
-        Supply runs are measured in tonnes; unit transfers in vehicles.
-        """
-        from game.warehouse.supply import cargo_tons
-
-        aircraft = squadron.aircraft
-        if self.transfer.supplies is not None:
-            each = cargo_tons(aircraft)
-        else:
-            each = 1.0 if aircraft.dcs_unit_type.helicopter else 2.0
-        most = min(
-            squadron.untasked_aircraft,
-            aircraft.dcs_unit_type.group_size_max,
-            max(1, squadron.max_fulfillable_aircraft),
-        )
-        return each, max(0, most)
-
-    def _remaining(self) -> float:
-        """What is still to carry: tonnes for supply runs, vehicles otherwise."""
-        load = self.transfer.supplies
-        if load is None:
-            return float(self.transfer.size)
-        return load.tons * self.transfer.size / max(1, load.carriers)
-
-    def _pick_squadron(self, candidates: list[Squadron]) -> Optional[Squadron]:
-        """The squadron to fly the rest of this airlift (logistics on).
-
-        Fewest flights, fewest aircraft, least wasted space: if some squadron can
-        take everything left in one flight, the one needing the fewest aircraft
-        (then the least spare room, then the nearest) wins, so a big transport takes
-        a big load and a small load gets a small aircraft. If none can, the one
-        that carries the most in a flight goes first and the rest is split off.
-        """
-        remaining = self._remaining()
-        whole: list[tuple[int, float, int, Squadron]] = []
-        partial: list[tuple[float, int, Squadron]] = []
-        for rank, squadron in enumerate(candidates):
-            if not self._can_fly(squadron):
-                continue
-            each, most = self._flight_capacity(squadron)
-            if most <= 0 or each <= 0:
-                continue
-            needed = max(1, math.ceil(remaining / each - 1e-9))
-            if needed <= most:
-                whole.append((needed, needed * each - remaining, rank, squadron))
-            else:
-                partial.append((-(most * each), rank, squadron))
-        if whole:
-            return min(whole, key=lambda c: c[:3])[3]
-        if partial:
-            return min(partial, key=lambda c: c[:2])[2]
-        return None
-
     def create_package_for_airlift(
         self, now: datetime, events: GameUpdateEvents
     ) -> None:
-        candidates = self._candidate_squadrons()
-        if self.game.settings.logistics_enabled:
-            # Biggest transport that fits the load, fewest flights (see
-            # _pick_squadron). Each flight splits off what it carries; the rest of
-            # the transfer goes to the next pick.
-            for _ in range(32):
-                if self.transfer.transport is not None:
-                    break
-                squadron = self._pick_squadron(candidates)
-                if squadron is None:
-                    break
-                if not self.create_airlift_flight(squadron):
-                    candidates.remove(squadron)
-        else:
-            for squadron in candidates:
-                while self._can_fly(squadron) and self.transfer.transport is None:
-                    self.create_airlift_flight(squadron)
+        for squadron in self._candidate_squadrons():
+            while (
+                squadron.untasked_aircraft
+                and squadron.has_available_pilots
+                and self.transfer.transport is None
+            ):
+                self.create_airlift_flight(squadron)
         if self.package.flights:
             self.package.set_tot_asap(now)
             self.game.ato_for(self.for_player).add_package(self.package)
@@ -552,12 +418,8 @@ class AirliftPlanner:
                 events.new_flight(f)
 
     def create_airlift_flight(self, squadron: Squadron) -> int:
-        from game.warehouse.supply import carriers_per_aircraft, fit_pallets
-
-        fit_pallets(self.transfer, squadron.aircraft)
         available_aircraft = squadron.untasked_aircraft
-        # Ground units: one per helicopter, two per plane. Supply: by cargo weight.
-        capacity_each = carriers_per_aircraft(self.transfer, squadron.aircraft)
+        capacity_each = 1 if squadron.aircraft.dcs_unit_type.helicopter else 2
         required = math.ceil(self.transfer.size / capacity_each)
         flight_size = min(
             required,
@@ -624,13 +486,6 @@ class MultiGroupTransport(MissionTarget, Transport):
         carrying = [t for t in self.transfers if t.units.get(unit_type, 0) > 0]
         if not carrying:
             raise KeyError
-        if any(getattr(t, "supplies", None) is not None for t in self.transfers):
-            # Supply runs: take the loss from whichever order has the most of that
-            # truck left, so losses in a merged convoy are spread over its orders
-            # instead of all hitting the first one.
-            max(carrying, key=lambda t: t.units[unit_type]).kill_unit(unit_type)
-            return
-        # Unit transfers: the first order carrying one takes the loss (as upstream).
         carrying[0].kill_unit(unit_type)
 
     def kill_all(self) -> None:
@@ -970,11 +825,7 @@ class PendingTransfers:
                 return
         if transfer.transport is not None:
             transfer.ground_blocked_reason = ""
-        if (
-            transfer.transport is not None
-            and not transfer.departed
-            and transfer.supplies is None
-        ):
+        if transfer.transport is not None and not transfer.departed:
             # The units leave the origin now, not when the order was written. Until
             # a lift exists they sit at their base, where the ground war can still
             # count them.
@@ -993,10 +844,6 @@ class PendingTransfers:
                 network.link_type(transfer.position, next_stop)
                 == TransitConnection.Road
             ):
-                from game.warehouse.supply import load_into_trucks
-
-                # Pallets repacked for a small aircraft go back into full trucks.
-                load_into_trucks(transfer, self.game.settings)
                 return self.convoys.add(transfer, next_stop)
             elif (
                 network.link_type(transfer.position, next_stop)
@@ -1008,22 +855,6 @@ class PendingTransfers:
         AirliftPlanner(self.game, transfer, next_stop).create_package_for_airlift(
             now, events
         )
-        if (
-            transfer.transport is None
-            and transfer.supplies is not None
-            and transfer.request_airflift
-        ):
-            # A supply run sent by air by preference, with no aircraft able to fly
-            # it: take the road or shipping lane instead, if there is one.
-            first_stop = path[0]
-            link = network.link_type(transfer.position, first_stop)
-            if link == TransitConnection.Road:
-                from game.warehouse.supply import load_into_trucks
-
-                load_into_trucks(transfer, self.game.settings)
-                self.convoys.add(transfer, first_stop)
-            elif link == TransitConnection.Shipping:
-                self.cargo_ships.add(transfer, first_stop)
 
     def new_transfer(
         self,
@@ -1083,11 +914,6 @@ class PendingTransfers:
         # Split where the cargo is now, not back at its origin.
         new_transfer.position = transfer.position
         new_transfer.departed = transfer.departed
-        if transfer.supplies is not None:
-            new_transfer.supplies = transfer.supplies.split_off(
-                sum(new_transfer.units.values())
-            )
-            new_transfer.request_airflift = transfer.request_airflift
         self.pending_transfers.append(new_transfer)
         return new_transfer
 
@@ -1147,13 +973,7 @@ class PendingTransfers:
         if transfer.transport is not None:
             self.cancel_transport(transfer.transport, transfer, events)
         self.pending_transfers.remove(transfer)
-        if getattr(transfer, "supplies", None) is not None:
-            # A supply run's cargo goes back into stock where it is now.
-            from game.warehouse.supply import return_to
-
-            return_to(transfer, transfer.position, transfer.size)
-            transfer.units.clear()
-        elif transfer.departed:
+        if transfer.departed:
             # Units that never found a lift never left, so there is nothing to
             # give back -- they have been at the origin the whole time.
             refund_at.base.commission_units(transfer.units)
@@ -1241,11 +1061,6 @@ class PendingTransfers:
         for transfer in self.pending_transfers:
             if transfer.transport is None:
                 self.arrange_transport(transfer, now, events)
-            if transfer.supplies is not None:
-                if transfer.transport is None:
-                    transfer.stalled_turns = getattr(transfer, "stalled_turns", 0) + 1
-                else:
-                    transfer.stalled_turns = 0
 
     def disband_uncompletable_transfers(self, events: GameUpdateEvents) -> None:
         """

@@ -124,16 +124,14 @@ def test_ai_targets_the_enemys_convoys_and_cargo_ships() -> None:
         settings=SimpleNamespace(
             perf_disable_convoys=False,
             perf_disable_cargo_ships=False,
-            logistics_enabled=True,
         ),
         theater=SimpleNamespace(conflicts=lambda: [front_line]),
         coalition_for=coalition_for,
     )
     finder = ObjectiveFinder(game, Player.BLUE)
-    # Red's front-line convoy and red supply runs within 150 nm of the front; never
-    # blue's own, nor red supply runs deep in the rear.
-    assert list(finder.convoys()) == [to_front, rear_supply]
-    assert list(finder.cargo_ships()) == [to_front, rear_supply]
+    # Red's convoy to the front; never blue's own, nor red transports to the rear.
+    assert list(finder.convoys()) == [to_front]
+    assert list(finder.cargo_ships()) == [to_front]
 
     game.settings.perf_disable_cargo_ships = True
     assert list(finder.cargo_ships()) == []

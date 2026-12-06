@@ -103,7 +103,6 @@ DEFAULT_PERSISTENT_DAMAGE_REPAIR_PERCENT = 34
 OPFOR_AI_SECTION = "OPFOR AI commander"
 HIGH_COMMAND_SECTION = "High Command"
 FLIGHT_PLANNER_AUTOMATION = "Flight Planner Automation"
-LOGISTICS_SECTION = "Logistics (fuel & munitions)"
 GROUND_OBJECT_REPAIR_TUNING_SECTION = "Ground Object Repairs"
 BUILDING_REPAIR_TUNING_SECTION = "Building Repairs"
 
@@ -1414,312 +1413,6 @@ class Settings:
         " A smaller number will ignore squadrons with a matching primary task that are too far out.",
     )
 
-    # Logistics (DCS warehouses)
-    logistics_enabled: bool = boolean_option(
-        "Limited fuel and munitions at bases",
-        CAMPAIGN_MANAGEMENT_PAGE,
-        LOGISTICS_SECTION,
-        default=False,
-        detail=(
-            "Airfields and carriers get a finite stock of jet fuel and munitions that "
-            "is written into their DCS warehouses. What aircraft take off with, refuel "
-            "and rearm comes out of that stock; what they bring back goes back in. "
-            "Stock is resupplied a little every turn. Loadouts that a base can't fill "
-            "fall back to older weapons or empty pylons. The first mission after "
-            "enabling this calibrates munitions against your DCS install, so "
-            "munitions are only limited in DCS from the second mission on (fuel is "
-            "limited right away)."
-        ),
-    )
-    logistics_apply_to_opfor: bool = boolean_option(
-        "Limit OPFOR bases too",
-        CAMPAIGN_MANAGEMENT_PAGE,
-        LOGISTICS_SECTION,
-        default=True,
-    )
-    logistics_player_starting_supply: float = bounded_float_option(
-        "Player starting supply",
-        page=CAMPAIGN_MANAGEMENT_PAGE,
-        section=LOGISTICS_SECTION,
-        min=0.1,
-        max=1.0,
-        divisor=100,
-        default=1.0,
-        detail=(
-            "How full the player's bases are when the campaign starts, as a fraction "
-            "of their fuel capacity and authorized munitions (1.0 = full)."
-        ),
-    )
-    logistics_enemy_starting_supply: float = bounded_float_option(
-        "Enemy starting supply",
-        page=CAMPAIGN_MANAGEMENT_PAGE,
-        section=LOGISTICS_SECTION,
-        min=0.1,
-        max=1.0,
-        divisor=100,
-        default=1.0,
-        detail=(
-            "How full the enemy's bases are when the campaign starts, as a fraction "
-            "of their fuel capacity and authorized munitions (1.0 = full)."
-        ),
-    )
-    logistics_airfield_fuel_tons: int = bounded_int_option(
-        "Airfield fuel capacity (tons)",
-        CAMPAIGN_MANAGEMENT_PAGE,
-        LOGISTICS_SECTION,
-        default=1500,
-        min=10,
-        max=50000,
-    )
-    logistics_ship_fuel_tons: int = bounded_int_option(
-        "Carrier/LHA aviation fuel capacity (tons)",
-        CAMPAIGN_MANAGEMENT_PAGE,
-        LOGISTICS_SECTION,
-        default=2500,
-        min=10,
-        max=50000,
-    )
-    logistics_fuel_resupply_percent: int = bounded_int_option(
-        "Fuel resupply per turn (% of capacity)",
-        CAMPAIGN_MANAGEMENT_PAGE,
-        LOGISTICS_SECTION,
-        default=35,
-        min=0,
-        max=100,
-    )
-    logistics_munitions_sorties: int = bounded_int_option(
-        "Munitions authorized per aircraft (sorties)",
-        CAMPAIGN_MANAGEMENT_PAGE,
-        LOGISTICS_SECTION,
-        default=4,
-        min=1,
-        max=50,
-        detail=(
-            "A base is stocked for this many full loads of each weapon its squadrons "
-            "can carry. Bases start full and are resupplied toward this level."
-        ),
-    )
-    logistics_munitions_resupply_percent: int = bounded_int_option(
-        "Munitions resupply per turn (% of authorized)",
-        CAMPAIGN_MANAGEMENT_PAGE,
-        LOGISTICS_SECTION,
-        default=25,
-        min=0,
-        max=100,
-    )
-    logistics_meter_missiles: bool = boolean_option(
-        "Limit missiles",
-        CAMPAIGN_MANAGEMENT_PAGE,
-        LOGISTICS_SECTION,
-        default=True,
-    )
-    logistics_meter_bombs: bool = boolean_option(
-        "Limit bombs",
-        CAMPAIGN_MANAGEMENT_PAGE,
-        LOGISTICS_SECTION,
-        default=True,
-    )
-    logistics_meter_rockets: bool = boolean_option(
-        "Limit rockets",
-        CAMPAIGN_MANAGEMENT_PAGE,
-        LOGISTICS_SECTION,
-        default=False,
-        detail="Pods, fuel tanks and gun ammunition are never limited.",
-    )
-    logistics_supply_lines: bool = boolean_option(
-        "Deliver munitions by convoy, ship and airlift",
-        CAMPAIGN_MANAGEMENT_PAGE,
-        LOGISTICS_SECTION,
-        default=True,
-        detail=(
-            "New munitions arrive only at depots (bases with an ammo or fuel depot, "
-            "factory or warehouse, off-map spawns, carriers) and are shipped to other "
-            "bases as supply runs: truck convoys, cargo ships, or airlifts by your "
-            "transport squadrons (C-130, C-17, Il-76, Mi-8...). Supply runs can be "
-            "intercepted, and cargo on destroyed trucks or transports is lost. If off, "
-            "every base is restocked where it stands."
-        ),
-    )
-    logistics_main_base_only: bool = boolean_option(
-        "Main supply base is the only source of supply",
-        CAMPAIGN_MANAGEMENT_PAGE,
-        LOGISTICS_SECTION,
-        default=False,
-        detail=(
-            "New munitions (and, with fuel by supply runs, fuel) arrive only at each "
-            "side's main supply base. Every other base, even one with its own ammo "
-            "or fuel depot, is supplied from there, and replenishment ships are "
-            "loaded from its stock. The main base has no cargo handling limit. If "
-            "off, every base with a live depot buys its own."
-        ),
-    )
-    logistics_fuel_by_supply_lines: bool = boolean_option(
-        "Ship fuel on supply runs too",
-        CAMPAIGN_MANAGEMENT_PAGE,
-        LOGISTICS_SECTION,
-        default=False,
-        detail=(
-            "Fuel is heavy: a day of flying from a busy airfield is dozens of truck "
-            "loads. If off, bases draw fuel locally (pipelines) and only munitions are "
-            "shipped."
-        ),
-    )
-    logistics_prefer_airlift: bool = boolean_option(
-        "Send supply runs by air",
-        CAMPAIGN_MANAGEMENT_PAGE,
-        LOGISTICS_SECTION,
-        default=False,
-        detail=(
-            "Use transport aircraft even where a road or shipping lane exists. Supply "
-            "runs that can only go by air are always airlifted."
-        ),
-    )
-    logistics_limited_sam_missiles: bool = boolean_option(
-        "Limited SAM missiles",
-        CAMPAIGN_MANAGEMENT_PAGE,
-        LOGISTICS_SECTION,
-        default=False,
-        detail=(
-            "SAM sites and warships draw their missiles from the munitions of the base "
-            "they belong to (a carrier group from its carrier, refilled by its "
-            "replenishment ships), which buys and ships them like any other munition. "
-            "Each mission a site or ship gets its full load, or its share of what the "
-            "base holds, and holds fire once it has used that. A new SAM or ship type "
-            "fires freely for one mission while its load is learned from DCS."
-        ),
-    )
-    logistics_replenishment_start_nm: int = bounded_int_option(
-        "Replenishment ships start (nm from the carrier)",
-        CAMPAIGN_MANAGEMENT_PAGE,
-        LOGISTICS_SECTION,
-        default=70,
-        min=15,
-        max=200,
-        detail=(
-            "How far out a carrier's replenishment ship starts the mission, coming "
-            "from the direction of the side's main supply base and sailing in at 18 "
-            "knots. Far out it is outside the group's air defences and needs "
-            "protecting; if it hasn't reached the carrier when the mission ends, its "
-            "cargo arrives at the end of the turn, like a cargo ship's."
-        ),
-    )
-    logistics_carrier_airlift: bool = boolean_option(
-        "Carrier onboard delivery (C-2, helicopters)",
-        CAMPAIGN_MANAGEMENT_PAGE,
-        LOGISTICS_SECTION,
-        default=True,
-        detail=(
-            "Carriers and LHAs short of munitions get a top-up flown out from the "
-            "nearest land depot by a carrier-capable transport (C-2 Greyhound, CH-47, "
-            "CH-53, Mi-8, UH-60...), before the rest is ordered onto the next "
-            "replenishment ship. For items a carrier holds less than half of, the depot "
-            "gives up some of its own stock, keeping at least half of what it needs. "
-            "Needs a transport squadron that can operate from the ship; helicopters "
-            "only fly legs up to 100 nm."
-        ),
-    )
-    logistics_player_supply_cargo: str = choices_option(
-        "Player supply airlift cargo",
-        page=CAMPAIGN_MANAGEMENT_PAGE,
-        section=LOGISTICS_SECTION,
-        default="landing",
-        choices={
-            "Delivered on landing": "landing",
-            "CTLD crates (player helicopters)": "ctld",
-        },
-        detail=(
-            "How a supply airlift flown by a player delivers. On landing: the cargo "
-            "counts as aboard and is delivered by landing at the destination. CTLD "
-            "crates: player-flown helicopters get the cargo as CTLD pallet crates at "
-            "the pickup zone; each crate set down near the destination is delivered "
-            "and the rest returns. Needs the CTLD plugin; AI and fixed-wing "
-            "transports still deliver on landing."
-        ),
-    )
-    logistics_truck_tons: int = bounded_int_option(
-        "Cargo per truck (tons)",
-        CAMPAIGN_MANAGEMENT_PAGE,
-        LOGISTICS_SECTION,
-        default=10,
-        min=1,
-        max=40,
-    )
-    logistics_max_trucks_per_shipment: int = bounded_int_option(
-        "Most trucks in one supply run",
-        CAMPAIGN_MANAGEMENT_PAGE,
-        LOGISTICS_SECTION,
-        default=6,
-        min=1,
-        max=30,
-        detail=(
-            "With the cargo per truck, this caps how much one base can receive per "
-            "turn (6 x 10 t = 60 t by default). Anything more waits for the next turn. "
-            "Keeps convoy unit counts, and frame rates, reasonable."
-        ),
-    )
-    logistics_base_throughput_tons: int = bounded_int_option(
-        "Cargo handling per airfield (tons per turn)",
-        CAMPAIGN_MANAGEMENT_PAGE,
-        LOGISTICS_SECTION,
-        default=60,
-        min=0,
-        max=1000,
-        detail=(
-            "How much supply an airfield can take in per turn, counting supply runs "
-            "still on their way. FOBs, FARPs and other small bases handle a third of "
-            "this. A base at its limit gets nothing new until cargo arrives, so a "
-            "front-line base can't be flooded. 0 means no limit."
-        ),
-    )
-    logistics_min_shipment_tons: int = bounded_int_option(
-        "Smallest supply run worth sending (tons)",
-        CAMPAIGN_MANAGEMENT_PAGE,
-        LOGISTICS_SECTION,
-        default=1,
-        min=0,
-        max=50,
-        detail="Missiles are always sent, however light.",
-    )
-    logistics_munitions_cost: bool = boolean_option(
-        "Munitions cost money",
-        CAMPAIGN_MANAGEMENT_PAGE,
-        LOGISTICS_SECTION,
-        default=True,
-        detail=(
-            "Replacement munitions are paid for from the side's budget, before other "
-            "purchases. Prices are in resources/warehouse/munition_prices.yaml."
-        ),
-    )
-    logistics_manual_munition_purchases: bool = boolean_option(
-        "Pick munition purchases yourself",
-        CAMPAIGN_MANAGEMENT_PAGE,
-        LOGISTICS_SECTION,
-        default=False,
-        detail=(
-            "The computer stops buying munitions for your side. Order them with "
-            "Order munitions in any base's Logistics tab; it suggests what's running "
-            "short. Orders are paid when placed and arrive at the depot at the end "
-            "of the turn. The enemy still buys automatically."
-        ),
-    )
-    logistics_munitions_budget_percent: int = bounded_int_option(
-        "Most of the budget spent on munitions per turn (%)",
-        CAMPAIGN_MANAGEMENT_PAGE,
-        LOGISTICS_SECTION,
-        default=30,
-        min=0,
-        max=100,
-        detail="Limits automatic purchases only; your own orders can use any amount.",
-    )
-    logistics_munition_price_percent: int = bounded_int_option(
-        "Munition price multiplier (%)",
-        CAMPAIGN_MANAGEMENT_PAGE,
-        LOGISTICS_SECTION,
-        default=100,
-        min=0,
-        max=1000,
-    )
-
     # Repairs, formerly the "Campaign Management+" page
     sam_repair_budget_fraction: float = bounded_float_option(
         "SAM repair budget fraction",
@@ -2349,18 +2042,6 @@ class Settings:
         page=MISSION_GENERATOR_PAGE,
         section=PERFORMANCE_SECTION,
         default=False,
-    )
-    perf_disable_replenishment_ships: bool = boolean_option(
-        "Disable carrier replenishment ships",
-        page=MISSION_GENERATOR_PAGE,
-        section=PERFORMANCE_SECTION,
-        default=False,
-        detail=(
-            "With limited fuel and munitions, carriers and LHAs are resupplied by "
-            "replenishment ships that sail to them during the mission and can be "
-            "sunk. When disabled, the ships aren't put in the mission: their stores "
-            "arrive at the end of the turn and can't be intercepted."
-        ),
     )
     perf_frontline_units_prefer_roads: bool = boolean_option(
         "Front line troops prefer roads",
@@ -3710,7 +3391,6 @@ class Settings:
     enable_base_capture_cheat: bool = False
     enable_transfer_cheat: bool = False
     enable_runway_state_cheat: bool = False
-    enable_main_base_cheat: bool = False
     enable_air_wing_adjustments: bool = False
     enable_enemy_buy_sell: bool = False
     enable_pilot_cheats: bool = False
@@ -4221,6 +3901,11 @@ class Settings:
         # Live Pilots has been removed from this build; a campaign that had it on
         # carries on without it.
         new_state["live_pilots_enabled"] = False
+        # Logistics has been removed from this build too.
+        for key in [k for k in new_state if k.startswith("logistics_")]:
+            del new_state[key]
+        new_state.pop("enable_main_base_cheat", None)
+        new_state.pop("perf_disable_replenishment_ships", None)
         self.__dict__.update(new_state)
         from game.groundmovement.settings import reconcile
         from game.plugins import LuaPluginManager

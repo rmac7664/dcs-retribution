@@ -231,18 +231,6 @@ class Coalition:
             self.transfers.order_airlift_assets()
         with logged_duration("Transport planning"):
             self.transfers.plan_transports(self.game.conditions.start_time, events)
-        if self.player.is_red and self.game.settings.logistics_enabled:
-            # The AI flies urgent or threatened ship and convoy cargo instead, and
-            # keeps a transport squadron so its supply can go by air.
-            from game.warehouse.aitransport import (
-                ensure_transport_squadron,
-                request_more_transports,
-            )
-            from game.warehouse.airswitch import ai_send_by_air
-
-            ai_send_by_air(self.game, self)
-            ensure_transport_squadron(self.game, self)
-            request_more_transports(self.game, self)
 
         # When an LLM commands this side, leave its air plan empty for the LLM to
         # author via the API. The scripted commander still runs as a fallback at Take
@@ -254,11 +242,6 @@ class Coalition:
         ai_controls_side = commander.ai_enabled(self.game, side)
         if not is_turn_0 and not ai_controls_side:
             self.plan_missions(self.game.conditions.start_time)
-        if self.game.settings.logistics_enabled:
-            # After scheduling, so take-off times are final.
-            from game.warehouse.spacing import space_out_transports
-
-            space_out_transports(self)
         self.plan_procurement()
 
     def refund_outstanding_orders(self) -> None:

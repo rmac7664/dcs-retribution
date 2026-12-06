@@ -40,7 +40,6 @@ if TYPE_CHECKING:
     from game.ato import Flight
     from game.coalition import Coalition
     from game.transfers import Convoy, CargoShip
-    from game.warehouse.targets import ReplenishmentShipTarget
 
 
 @dataclass(frozen=True)
@@ -52,11 +51,6 @@ class PersistentContext:
     now: datetime
     settings: Settings
     tracer: MultiEventTracer
-
-
-#: Most strikes on enemy supply depots one turn's plan includes, so cutting supply
-#: lines doesn't crowd out everything else.
-MAX_SUPPLY_DEPOT_STRIKES = 2
 
 
 @dataclass
@@ -81,16 +75,11 @@ class TheaterState(WorldState["TheaterState"]):
     # earlier optimistic DEAD clears have already pruned.
     initial_radar_sam_rings: list[tuple[TheaterGroundObject, ShapelyPoint, float]]
     enemy_convoys: list[Convoy]
-    #: Cargo ships, and replenishment ships sailing to carriers.
-    enemy_shipping: list[Union[CargoShip, ReplenishmentShipTarget]]
+    enemy_shipping: list[CargoShip]
     enemy_ships: list[NavalGroundObject]
     enemy_battle_positions: dict[ControlPoint, BattlePositions]
     oca_targets: list[ControlPoint]
     strike_targets: list[TheaterGroundObject]
-    #: Enemy supply depot buildings, most valuable first, and how many more strikes
-    #: on them this turn's plan may include (see CutSupplyLines).
-    enemy_supply_depots: list[BuildingGroundObject]
-    supply_strikes_left: int
     motorpool_targets: list[MotorpoolGroundObject]
     enemy_barcaps: list[ControlPoint]
     threat_zones: ThreatZones
@@ -190,8 +179,6 @@ class TheaterState(WorldState["TheaterState"]):
             },
             oca_targets=list(self.oca_targets),
             strike_targets=list(self.strike_targets),
-            enemy_supply_depots=list(self.enemy_supply_depots),
-            supply_strikes_left=self.supply_strikes_left,
             motorpool_targets=list(self.motorpool_targets),
             enemy_barcaps=list(self.enemy_barcaps),
             threat_zones=self.threat_zones,
@@ -263,14 +250,6 @@ class TheaterState(WorldState["TheaterState"]):
         barcaps_needed = {
             cp: barcap_rounds for cp in finder.vulnerable_control_points()
         }
-        # Bases receiving supply that enemy fighters can reach get cover for the
-        # arrival, even if they aren't otherwise thought vulnerable.
-        for cp in finder.threatened_supply_destinations():
-            barcaps_needed.setdefault(cp, 1)
-        # The main supply base, and carriers expecting a replenishment ship, get
-        # extra cover when enemy fighters can reach them.
-        for cp, extra in finder.logistics_needing_cover():
-            barcaps_needed[cp] = barcaps_needed.get(cp, 0) + extra
 
         enemy_air_defenses = list(finder.enemy_air_defenses())
         enemy_ships = list(finder.enemy_ships())
@@ -285,7 +264,10 @@ class TheaterState(WorldState["TheaterState"]):
 
         return TheaterState(
             context=context,
-            barcaps_needed=barcaps_needed,
+            barcaps_needed={
+                cp: 2 * barcap_rounds if cp.is_fleet else barcap_rounds
+                for cp in finder.vulnerable_control_points()
+            },
             active_front_lines=list(finder.front_lines()),
             front_line_stances={f: None for f in finder.front_lines()},
             vulnerable_front_lines=list(finder.front_lines()),
@@ -298,7 +280,7 @@ class TheaterState(WorldState["TheaterState"]):
             unreachable_air_defenses=set(),
             initial_radar_sam_rings=initial_radar_sam_rings,
             enemy_convoys=list(finder.convoys()),
-            enemy_shipping=[*finder.cargo_ships(), *finder.replenishment_ships()],
+            enemy_shipping=list(finder.cargo_ships()),
             enemy_ships=enemy_ships,
             enemy_battle_positions=battle_postitions,
             oca_targets=list(
@@ -307,8 +289,6 @@ class TheaterState(WorldState["TheaterState"]):
                 )
             ),
             strike_targets=list(finder.strike_targets()),
-            enemy_supply_depots=list(finder.supply_depot_targets()),
-            supply_strikes_left=MAX_SUPPLY_DEPOT_STRIKES,
             motorpool_targets=list(finder.motorpool_targets()),
             enemy_barcaps=list(game.theater.control_points_for(player.opponent)),
             threat_zones=game.threat_zone_for(player.opponent),

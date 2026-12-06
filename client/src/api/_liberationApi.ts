@@ -455,15 +455,6 @@ export type LatLng = {
   lat: number;
   lng: number;
 };
-export type SupplyStatus = {
-  munitions_percent: number;
-  fuel_percent: number;
-  level: number;
-  depot: boolean;
-  inbound_runs: number;
-  lines: string[];
-  main_base?: boolean;
-};
 export type ControlPoint = {
   health?: HealthStatus | null;
   id: string;
@@ -479,8 +470,6 @@ export type ControlPoint = {
   threat_ranges: number[];
   detection_ranges: number[];
   dead?: boolean;
-  supply?: SupplyStatus;
-  main_base?: boolean;
 };
 export type ValidationError = {
   loc: (string | number)[];

@@ -8,7 +8,6 @@ from game.commander.tasks.compound.attackbattlepositions import AttackBattlePosi
 from game.commander.tasks.compound.attackbuildings import AttackBuildings
 from game.commander.tasks.compound.attackships import AttackShips
 from game.commander.tasks.compound.capturebases import CaptureBases
-from game.commander.tasks.compound.cutsupplylines import CutSupplyLines
 from game.commander.tasks.compound.defendbases import DefendBases
 from game.commander.tasks.compound.degradeiads import DegradeIads
 from game.commander.tasks.compound.interdictreinforcements import (
@@ -30,7 +29,6 @@ class PlanNextAction(CompoundTask[TheaterState]):
         yield [ProtectAirSpace()]
         yield [DefendBases()]
         yield [InterdictReinforcements()]
-        yield [CutSupplyLines()]
         yield [AttackBattlePositions()]
         yield [CaptureBases()]
         yield [AttackAirInfrastructure(self.aircraft_cold_start)]

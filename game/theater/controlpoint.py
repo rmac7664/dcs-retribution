@@ -1098,7 +1098,6 @@ class ControlPoint(MissionTarget, SidcDescribable, ABC):
 
         rehome_before_capture(game, self, events)
         new_coalition = game.coalition_for(for_player)
-        game.warehouse_logistics.on_capture(game, self)
         self.ground_unit_orders.refund_all(self.coalition)
         self.retreat_ground_units(game)
         self.retreat_air_units(game)
@@ -1383,11 +1382,7 @@ class ControlPoint(MissionTarget, SidcDescribable, ABC):
         pending_transfer: dict[GroundUnitType, int] = defaultdict(int)
         transferring_out: dict[GroundUnitType, int] = defaultdict(int)
         for transfer in transfers:
-            # Supply runs carry cargo in trucks; the trucks aren't reinforcements.
-            if (
-                transfer.destination == self
-                and getattr(transfer, "supplies", None) is None
-            ):
+            if transfer.destination == self:
                 for unit_type, count in transfer.units.items():
                     transferring[unit_type] += count
             if transfer.origin == self:

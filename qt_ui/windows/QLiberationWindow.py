@@ -712,10 +712,6 @@ class QLiberationWindow(QMainWindow):
         self.dialog.settings_applied.connect(
             self.game_model.transfer_model.sync_game_and_visibility
         )
-        # The Logistics button follows the logistics option once settings close.
-        self.dialog.finished.connect(
-            lambda _: self.top_panel.update_logistics_button(self.game)
-        )
         self.dialog.show()
 
     def showStatsDialog(self) -> None:

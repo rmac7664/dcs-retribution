@@ -145,10 +145,6 @@ class TransfersPane(QWidget):
         layout.addWidget(self.empty)
         buttons = QHBoxLayout()
         buttons.addStretch()
-        # Logistics: send a convoy or cargo ship's munitions by air, or undo it.
-        self.air = style_button(QPushButton("Send by air…"))
-        self.air.clicked.connect(self.send_by_air)
-        buttons.addWidget(self.air)
         self.cancel = style_button(QPushButton("Cancel selected transfer"), "danger")
         self.cancel.clicked.connect(self.cancel_selected)
         buttons.addWidget(self.cancel)
@@ -176,11 +172,6 @@ class TransfersPane(QWidget):
         transfer = index.data(TransferModel.TransferRole) if index.isValid() else None
         self.cancel.setEnabled(transfer is not None and transfer.player.is_blue)
         movement = isinstance(transfer, GroundMovementEntry)
-        air = "" if movement else self._air_state(transfer)
-        game = getattr(getattr(self.model, "game_model", None), "game", None)
-        self.air.setVisible(game is not None and game.settings.logistics_enabled)
-        self.air.setText("Undo air delivery" if air == "undo" else "Send by air…")
-        self.air.setEnabled(bool(air))
         self.cancel.setText(
             "Stop selected movement" if movement else "Cancel selected transfer"
         )
@@ -207,39 +198,4 @@ class TransfersPane(QWidget):
                 self.model.cancel_transfer_at_index(
                     self.combined.mapToSource(self.proxy.mapToSource(index))
                 )
-        self.refresh()
-
-    def _air_state(self, transfer: object) -> str:
-        """'send', 'undo' or '' for a transfer (logistics supply runs only)."""
-        from game.transfers import TransferOrder
-        from game.warehouse.airswitch import can_undo, switchable
-
-        game = getattr(getattr(self.model, "game_model", None), "game", None)
-        if game is None or not isinstance(transfer, TransferOrder):
-            return ""
-        if not transfer.player.is_blue:
-            return ""
-        if switchable(game, transfer):
-            return "send"
-        if can_undo(game, transfer):
-            return "undo"
-        return ""
-
-    def send_by_air(self) -> None:
-        from qt_ui.windows.QSendByAirDialog import QSendByAirDialog, undo_air_delivery
-
-        index = self.view.currentIndex()
-        transfer = index.data(TransferModel.TransferRole) if index.isValid() else None
-        state = self._air_state(transfer)
-        game = getattr(getattr(self.model, "game_model", None), "game", None)
-        if not state or game is None:
-            return
-        self.model.beginResetModel()
-        try:
-            if state == "send":
-                QSendByAirDialog(game, transfer, self).exec()
-            else:
-                undo_air_delivery(game, transfer, self)
-        finally:
-            self.model.endResetModel()
         self.refresh()

@@ -12,15 +12,10 @@ import {
 } from "../../api/liberationApi";
 import { RANGE_CHECK_INTERVAL_MS } from "../map/dragging";
 import { makeLocationMarkerEventHandlers } from "./EventHandlers";
-import {
-  controlPointLines,
-  controlPointZIndex,
-  iconForControlPoint,
-} from "./Icons";
+import { iconForControlPoint } from "./Icons";
 import LocationTooltipText from "./LocationTooltipText";
 import { MovementPath, MovementPathHandle } from "./MovementPath";
 import { StaticControlPoint } from "./StaticControlPoint";
-import SupplyRing from "./SupplyRing";
 import { LatLng, Marker as LMarker, LatLngLiteral } from "leaflet";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import ReactDOMServer from "react-dom/server";
@@ -148,7 +143,6 @@ function PrimaryMarker(props: PrimaryMarkerProps) {
         : ReactDOMServer.renderToString(
             <LocationTooltipText
               name={props.controlPoint.name}
-              lines={controlPointLines(props.controlPoint)}
               units={props.controlPoint.units}
               tacan={props.controlPoint.tacan}
               atcFrequency={props.controlPoint.atc_frequency}
@@ -171,7 +165,7 @@ function PrimaryMarker(props: PrimaryMarkerProps) {
         // We might draw other markers on top of the CP. The tooltips from the
         // other markers are helpful so we want to keep them, but make sure the CP
         // is always the clickable thing.
-        zIndexOffset={raised ? 10000 : controlPointZIndex(props.controlPoint)}
+        zIndexOffset={raised ? 10000 : 1000}
         opacity={props.controlPoint.destination ? 0.5 : 1}
         ref={(ref) => {
           if (ref != null) {
@@ -287,9 +281,6 @@ interface MobileControlPointProps {
 export const MobileControlPoint = (props: MobileControlPointProps) => {
   return (
     <>
-      {!props.controlPoint.destination && (
-        <SupplyRing controlPoint={props.controlPoint} />
-      )}
       <PrimaryMarker
         controlPoint={props.controlPoint}
         key={props.controlPoint.destination ? 0 : 1}

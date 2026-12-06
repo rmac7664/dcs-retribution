@@ -233,18 +233,12 @@ class Game:
         self.blue.configure_default_air_wing(air_wing_config)
         self.red.configure_default_air_wing(air_wing_config)
 
-        from game.warehouse import WarehouseState
-
-        self.warehouse_logistics = WarehouseState()
-
         self.on_load(game_still_initializing=True)
 
     def __setstate__(self, state: dict[str, Any]) -> None:
         self.__dict__.update(state)
-        if "warehouse_logistics" not in self.__dict__:
-            from game.warehouse import WarehouseState
-
-            self.warehouse_logistics = WarehouseState()
+        # Logistics was removed; saves from before then still carry its ledger.
+        self.__dict__.pop("warehouse_logistics", None)
         if not hasattr(self, "ground_movements"):
             self.ground_movements = GroundMovementOrders()
         # Heal carcass lists bloated by old saves. Guarded like laser_code_registry
@@ -669,13 +663,6 @@ class Game:
 
         for control_point in self.theater.controlpoints:
             control_point.process_turn(self, events)
-
-        if getattr(getattr(self, "settings", None), "logistics_enabled", False):
-            if not skipped:
-                from game.warehouse.supply import reveal_enemy_main_base
-
-                reveal_enemy_main_base(self)
-            self.warehouse_logistics.resupply(self)
 
         # Movable ship TGOs snap to their destination and re-parent to the
         # nearest friendly CP. Runs after captures are committed (process_results

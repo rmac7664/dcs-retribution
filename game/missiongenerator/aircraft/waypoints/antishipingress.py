@@ -6,7 +6,6 @@ from dcs.task import AttackGroup, Expend, OptFormation, WeaponType
 
 from game.theater import NavalControlPoint, TheaterGroundObject
 from game.transfers import MultiGroupTransport
-from game.warehouse.targets import ReplenishmentShipTarget
 from .pydcswaypointbuilder import PydcsWaypointBuilder
 
 
@@ -30,8 +29,6 @@ class AntiShipIngressBuilder(PydcsWaypointBuilder):
         elif isinstance(target, MultiGroupTransport):
             # A cargo ship: its mission group is named after it.
             group_names.append(target.name)
-        elif isinstance(target, ReplenishmentShipTarget):
-            group_names.append(target.group_name)
         else:
             logging.error(
                 "Unexpected target type for Anti-Ship mission: %s",

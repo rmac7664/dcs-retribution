@@ -34,7 +34,6 @@ AGL_TRANSITION_ALT = 5000
 
 if TYPE_CHECKING:
     from game.transfers import MultiGroupTransport
-    from game.warehouse.targets import ReplenishmentShipTarget
     from game.ato.flight import Flight
 
 
@@ -46,7 +45,6 @@ class StrikeTarget:
         TheaterGroup,
         TheaterUnit,
         MultiGroupTransport,
-        ReplenishmentShipTarget,
     ]
 
 

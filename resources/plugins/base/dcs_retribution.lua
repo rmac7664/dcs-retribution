@@ -286,15 +286,6 @@ function write_state()
         ["aircraft_damage_mission_id"] = aircraft_damage_mission_id,
         ["persistent_health"] = escalationPersistentDamage and escalationPersistentDamage.snapshot() or {},
     }
-    -- Base logistics ledger, when enabled (dcs_retribution_warehouses.lua).
-    if retributionWarehouses and retributionWarehouses.export then
-        local ok, warehouses = pcall(retributionWarehouses.export, mission_ended)
-        if ok then
-            game_state["warehouse_logistics"] = warehouses
-        else
-            logger:error("Unable to export warehouse logistics: " .. tostring(warehouses))
-        end
-    end
     local t0 = os.clock()
     local ok, write_error = pcall(function()
         -- Encoded separately from the write so the diagnostics can report the

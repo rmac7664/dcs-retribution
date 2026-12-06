@@ -35,6 +35,20 @@ class DummyObject:
         self.__dict__.update(state)
 
 
+class RetiredObject:
+    """Stands in for an object of a removed feature while a save loads.
+
+    Whatever held it drops it afterwards; it only has to survive unpickling.
+    """
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        pass
+
+    def __setstate__(self, state: Any) -> None:
+        if isinstance(state, dict):
+            self.__dict__.update(state)
+
+
 class MigrationUnpickler(pickle.Unpickler):
     """Custom unpickler to migrate campaign save-files for when components have been moved"""
 
@@ -50,6 +64,7 @@ class MigrationUnpickler(pickle.Unpickler):
             self._handle_frenchpack,
             self._handle_su30,
             self._handle_misc,
+            self._handle_retired_logistics,
         ]
 
         for handler in handlers:
@@ -368,6 +383,12 @@ class MigrationUnpickler(pickle.Unpickler):
         
         return None
     
+    def _handle_retired_logistics(self, module: str, name: str) -> Any:
+        """Saves from before logistics was removed carry its (unused) ledger."""
+        if module == "game.warehouse" or module.startswith("game.warehouse."):
+            return RetiredObject
+        return None
+
     def _handle_default(self, module: str, name: str) -> Any:
         """Handle default class resolution with fallback logic"""
         # Special handling for vehicles and ships with case conversion
