@@ -1,6 +1,7 @@
 ﻿# Escalation v1.0.0
 
 ## Features/Improvements
+* **[Radio]** With DCS-ATC presets on, the in-game AWACS also gets a preset, right after SkyEye.
 * **[General]** Remove the logistics system (limited fuel and munitions, supply runs, replenishment ships) from this build; it is developed separately. Saves that had it switched off load as before.
 * **[General]** Remove Live Pilots, the reworked IADS, and Realistic CAS with its AI AFAC missions; Retribution's pilot levelling, IADS, Skynet plugin, campaign files and JTACs return.
 * **[AI Commander]** Optional BLUFOR AI: an external LLM plans blue's whole air tasking, including player flights (`player_seats`), and manages blue's budget through its own connection link; each side's link only ever reads and commands that side.

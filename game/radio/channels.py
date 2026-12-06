@@ -134,8 +134,8 @@ class CommonRadioChannelAllocator(RadioChannelAllocator):
         Inter-flight radio, most important first, each frequency once:
         departure airfield (ATIS, Ground/Tower/Departure/Approach; for a carrier
         Strike/Marshal/Tower/Paddles and Red Crown), the Centers on the route,
-        AWACS (SkyEye 269.0), JTACs, the package, the arrival airfield, tankers,
-        then the divert airfield if there's room. A station the inter-flight
+        AWACS (SkyEye 269.0, then the in-game AWACS), JTACs, the package, the
+        arrival airfield, tankers, then the divert airfield if there's room. A station the inter-flight
         radio can't tune goes on the intra-flight radio's spare channels.
         """
         from game.radio.dcsatc import SKYEYE_AWACS, Station
@@ -193,6 +193,12 @@ class CommonRadioChannelAllocator(RadioChannelAllocator):
             ("Enroute", Station(c.name, c.freq)) for c in atc.centers_along(route, side)
         ]
         stations.append(("Support", Station("AWACS (SkyEye)", SKYEYE_AWACS)))
+        # The AI AWACS flying in the mission, after SkyEye.
+        stations += [
+            ("Support", Station(f"AWACS {a.callsign}", a.freq))
+            for a in mission_data.awacs
+            if a.blue == flight.friendly  # the enemy's AWACS isn't ours
+        ]
         stations += [
             ("Support", Station(f"JTAC {j.callsign}", j.freq))
             for j in mission_data.jtacs
