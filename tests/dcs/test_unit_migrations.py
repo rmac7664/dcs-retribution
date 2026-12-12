@@ -86,7 +86,8 @@ def test_the_unpickler_maps_the_retired_ukraine_classes() -> None:
     assert unpickler._handle_ch_ukraine_assets(module, "CH_T64BV").id == "CHAP_T64BV"
     got = unpickler._handle_ch_ukraine_assets(module, "T84_OplotM")
     assert got.id == "CHAP_T84OplotM"
-    assert unpickler._handle_ch_ukraine_assets(module, "BTR_4") is None
+    assert unpickler._handle_ch_ukraine_assets(module, "BTR_4").id == "CH_BTR-4"
+    assert unpickler._handle_ch_ukraine_assets(module, "BTR_3E") is None
 
 
 @pytest.mark.parametrize(
