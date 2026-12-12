@@ -297,7 +297,8 @@ class MigrationUnpickler(pickle.Unpickler):
     def _handle_ch_ukraine_assets(self, module: str, name: str) -> Any:
         """Handle migrations for the Ukraine military assets pack: 2.0.0 removed the
         T-64BV and the T-84 Oplot-M as duplicates of the DCS units ED shipped, so map
-        old saves to the native class."""
+        old saves to the native class, and renamed the BTR-4, Su-24MU and MiG-29MU2
+        with its CH_ prefix."""
         if module != (
             "pydcs_extensions.ukrainemilitaryassetspack.ukrainemilitaryassetspack"
         ):
@@ -308,7 +309,15 @@ class MigrationUnpickler(pickle.Unpickler):
             "CH_T64BV": Armor.CHAP_T64BV,
             "T84_OplotM": Armor.CHAP_T84OplotM,
         }
-        return native.get(name)
+        if name in native:
+            return native[name]
+        if name in ("BTR_4", "Su_24MU", "MiG_29MU2"):
+            from pydcs_extensions.ukrainemilitaryassetspack import (
+                ukrainemilitaryassetspack,
+            )
+
+            return getattr(ukrainemilitaryassetspack, "CH_" + name, None)
+        return None
 
     def _handle_retired_highdigitsams(self, module: str, name: str) -> Any:
         """Replace retired mod class references with current native DCS classes."""

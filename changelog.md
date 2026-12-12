@@ -221,6 +221,7 @@
 * **[Mission Generator]** Stand-off/cruise-missile-armed flights now ingress from a realistic launch distance. Weapons can declare a `range` (nautical miles) in their `resources/weapons` YAML, and when a package carries such a weapon whose range exceeds the doctrine ingress distance, the ingress point is pushed out to that range (e.g. Tu-16s with Kh-22s begin their run ~160nm from the target instead of being dragged in to the doctrine ingress point). Weapons without a `range` are unaffected. Initial ranges are provided for the major stand-off, cruise, and anti-ship missiles and can be extended per-weapon. If a flight's payload is changed in the Edit Flight dialog such that the package's stand-off range changes, closing the dialog offers to regenerate the package's flight plans so the ingress point follows the new loadout.
 * **[UX]** Retribution snapshots your DCS custom-payload library on startup, keeping the last 10 copies under `Retribution/PayloadBackups`. Deleting `Saved Games/DCS/MissionEditor` is common troubleshooting advice and takes every custom loadout with it; nothing else holds a copy.
 * **[Mission Generator]** Motorpool target missions now match their mission-type counterparts: STRIKE keeps one player target waypoint per parked vehicle with one AI bombing task per vehicle at ingress; BAI gets a single player target-area waypoint with one AI engage task per unit-type group at ingress; armed recon gets a single player target waypoint with a garage-centered engagement zone sized to a full 5x5 parked grid plus 20 m, independent of the configured engagement range.
+* **[UX]** Add the ability to buy and sell aircraft for OPFOR squadrons through the air wing and squadron dialogs when the "Enable OPFOR Buy/Sell actions" cheat is enabled. Transactions use OPFOR's budget, making it easier for users who want to create missions for the OPFOR side.
 * **[Modding]** Added support for the CurrentHill Iran Military Assets pack: the Shahed-136 launcher, two IRGCN fast-attack craft, and a new `[CH] Iran 2020` faction, behind a New Game mods checkbox. (#886)
 * **[Kneeboard]** Use a light-grey daytime kneeboard background instead of near-white, to avoid glare under HDR / Auto-HDR while staying readable in daylight.
 * **[UX]** Hovering a friendly flight's route line on the map highlights it in yellow, and clicking it selects that flight's package (and the flight) in the ATO sidebar.
@@ -259,7 +260,7 @@
 * **[Data]** Add Refueling/Recovery tasks to A-6E Intruder mod
 * **[Layouts]** Add signature to layouts' binary file for automatic reloading of updated layouts.
 * **[Mission Generator]** New campaign setting "Default laser code for Player flights" controls whether newly-created player flights are assigned a unique allocated TGP/weapon laser code (the new default, matching existing behavior) or stay on 1688. When a code is allocated it is applied to both the TGP/kneeboard code and the weapon code by default, so LGBs home on the player's own code without extra clicks; both remain independently overridable in the payload tab.
-* **[Engine]** Support for DCS 2.9.28.26283 including F-100D, F-14A (Export), and F-14BU.
+* **[Engine]** Support for DCS 2.9.33.31054 including F-100D, F-104G, F-14A (Export), and F-14BU.
 * **[Options]** Add new option to fast forward until player is at the IP.
 * **[Modding]** Update to CJS Super Hornet Mod to v2.4.5.260501.RC1
 * **[Modding]** Update Community A4EC Mod to 2.3.0 (May 2025)
@@ -273,17 +274,20 @@
 * **[UX]** Add the ability to filter campaigns by version, map, and performance
 * **[Engine]** Bump campaign version to 10.9 for motorpool support
 * **[Modding]** Update UH-60L mod to v2.1.5 including MH-60L DAP
+* **[Modding]** Update CurrentHill Ukraine Military Assets pack to v2.0.0: the BTR-4, Su-24MU and MiG-29MU2 use the mod's new unit IDs, and the T-64BV and T-84 Oplot-M now use the native DCS versions (old saves migrate automatically). The AASM-250 is dropped because the mod does not load it.
 * **[Campaign]** New campaign: Syria - Anatolian Reach, by RetLab, with the blue faction trimmed from Starfire's USA-Israel 2000
 * **[Campaign]** New campaign: Germany - Fulda Gap 1985 (Cold War Germany map), by RetLab, built on Starfire's Crossing the Rubicon, SAM sites from Carsten's Cold War Germany Framework
 * **[Campaign]** New campaign: Afghanistan - Red Bear 1985, by RetLab, with scenery targets from Starfire's Graveyard of Empires and Clash of the Titans
 * **[Campaign]** New campaign: Germany - Northern Shield 1988 (Cold War Germany map), by RetLab, built on Starfire's Crossing the Rubicon, SAM sites from Carsten's Cold War Germany Framework
 
 ## Fixes
-* **[Procurement]** Enemy ground and aircraft orders are refunded at turn start again when "Automate aircraft reinforcements" is off for the player.
 * **[Transfers]** Helicopter airlifts now check the distance to the drop-off; enemy transfers are labelled as such.
 * **[Campaign AI]** The AI plans convoy interdiction and anti-shipping strikes against enemy transports again (it was looking at its own side's convoys). "Disable cargo ships" now also stops the AI from targeting them.
 * **[Mission Generation]** Airlift cargo stops on carriers and LHAs land on the ship instead of using an airfield ID.
 * **[UI]** Buying or selling a ground object re-plans only the side that was targeting it.
+* **[Mission Generation]** A payload with an empty pylon was thrown away whole and the aircraft was planned carrying nothing at all: the Tornado IDS strike fit leaves four stations free, so a Tornado sent on a strike flew with no bombs.
+* **[Campaign AI]** OPFOR's outstanding aircraft and ground unit orders were only refunded on a turn re-plan when the player's "Automate aircraft reinforcements" setting was on; they are now always refunded, as intended.
+* **[Modding]** The CurrentHill ZTQ-15 and PGL-625 had copied the names of the ZTZ-99A2 and the LD-3000 C-RAM, so a faction listing either could field the wrong vehicle. Both now use their own names.
 * **[UX]** Editing a faction from the Air Wing dialog now takes effect in the running campaign; only preset-group changes did before.
 * **[UX]** The faction editor's tick boxes did nothing outside the New Game wizard; entries have a remove button there instead, which refuses a unit the campaign still has deployed.
 * **[UX]** The faction editor sorts its lists by the name shown rather than the internal DCS id.
