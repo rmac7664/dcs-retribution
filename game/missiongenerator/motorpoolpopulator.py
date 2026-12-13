@@ -7,9 +7,8 @@ import math
 from typing import TYPE_CHECKING
 from uuid import UUID
 
-from game.point_with_heading import PointWithHeading
-
 from game.dcs.groundunittype import GroundUnitType
+from game.point_with_heading import PointWithHeading
 from game.ground_forces.ai_ground_planner import reserve_armor_for
 from game.theater.controlpoint import ControlPoint, ControlPointType
 from game.theater.theatergroup import TheaterGroup, TheaterUnit
@@ -62,11 +61,6 @@ def select_capped(
     return {ut: n for ut, n in floors.items() if n > 0}
 
 
-# Private alias retained for the reviewed test contract
-# (test_select_capped_uses_stable_allocation_behavior imports this name).
-_select_capped = select_capped
-
-
 def motorpools_at(control_point: ControlPoint) -> list[MotorpoolGroundObject]:
     """The control point's motorpool TGOs, in authored ground-object order."""
     return [
@@ -84,7 +78,6 @@ class _DesiredUnit:
     key: ProjectionKey
     tgo: MotorpoolGroundObject
     unit_type: GroundUnitType
-    grid_index: int
 
 
 def _projected_motorpool_units(
@@ -94,15 +87,13 @@ def _projected_motorpool_units(
         return []
     reserve = reserve_armor_for(motorpools[0].control_point)
     selected = select_capped(reserve, cap)
-    expanded = [
-        unit_type
-        for unit_type in sorted(selected, key=lambda item: item.variant_id)
-        for _ in range(selected[unit_type])
-    ]
-    return [
-        (motorpools[slot % len(motorpools)], unit_type)
-        for slot, unit_type in enumerate(expanded)
-    ]
+    projected: list[tuple[MotorpoolGroundObject, GroundUnitType]] = []
+    # Deal each unit type on its own slot counter so a change in one type's
+    # count never shifts another type's placements between motorpools.
+    for unit_type in sorted(selected, key=lambda item: item.variant_id):
+        for slot in range(selected[unit_type]):
+            projected.append((motorpools[slot % len(motorpools)], unit_type))
+    return projected
 
 
 def projected_motorpool_counts(
@@ -124,19 +115,14 @@ def projected_motorpool_count(motorpool: MotorpoolGroundObject, cap: int) -> int
 
 def motorpool_full_grid_extent_m() -> float:
     """Distance from the garage origin to the furthest slot of a full grid."""
-    last_row = _COLUMNS - 1
-    last_column = _COLUMNS - 1
-    return math.hypot(_GRID_OFFSET_M + last_row * _SPACING_M, last_column * _SPACING_M)
+    last = _COLUMNS - 1
+    return math.hypot(_GRID_OFFSET_M + last * _SPACING_M, last * _SPACING_M)
 
 
 def motorpool_rendered_unit_count(
     tgo: MotorpoolGroundObject, motorpool_enabled: bool, spawn_cap: int
 ) -> int:
-    """The units the renderer will put in its next snapshot.
-
-    Projected rather than counted: the groups from the previous mission are
-    ephemeral, so what is standing there now says nothing about what will be.
-    """
+    """The units the next mission will park at this motorpool."""
     if not motorpool_enabled or spawn_cap <= 0:
         return 0
     if tgo not in motorpools_at(tgo.control_point):
@@ -147,8 +133,7 @@ def motorpool_rendered_unit_count(
 def motorpool_rendered_units(
     tgo: MotorpoolGroundObject, motorpool_enabled: bool, spawn_cap: int
 ) -> list[GroundUnitType]:
-    """What the renderer will park at this motorpool in its next snapshot, one entry
-    per vehicle."""
+    """What the next mission will park at this motorpool, one entry per vehicle."""
     if not motorpool_enabled or spawn_cap <= 0:
         return []
     motorpools = motorpools_at(tgo.control_point)
@@ -260,7 +245,6 @@ class MotorpoolPopulator:
         self, motorpools: list[MotorpoolGroundObject], cap: int
     ) -> list[_DesiredUnit]:
         ordinals: defaultdict[tuple[UUID, str], int] = defaultdict(int)
-        grid_indices: defaultdict[UUID, int] = defaultdict(int)
         desired: list[_DesiredUnit] = []
         for tgo, unit_type in _projected_motorpool_units(motorpools, cap):
             slice_key = (tgo.id, unit_type.variant_id)
@@ -270,11 +254,9 @@ class MotorpoolPopulator:
                     (tgo.id, unit_type.variant_id, ordinal),
                     tgo,
                     unit_type,
-                    grid_indices[tgo.id],
                 )
             )
             ordinals[slice_key] += 1
-            grid_indices[tgo.id] += 1
         return desired
 
     @staticmethod

@@ -84,5 +84,8 @@ Commands, from the repository folder:
 - GitHub Actions on the fork can get switched off; if pushes don't start a Build
   run, ask Reid to check the Actions tab. Turning Actions back on does not build
   earlier pushes: push again.
+- `AGENTS.md` and `REVIEW.md` are Retribution's own rules for agents. Follow them
+  for work meant to go upstream (`logistics`, upstream fixes); the personal build
+  follows this file.
 - GitHub's Windows runners run the full test suite; a build is under the run's
   Artifacts ("dcs-escalation").

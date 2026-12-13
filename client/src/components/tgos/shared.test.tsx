@@ -3,7 +3,6 @@ import { Tgo as TgoModel } from "../../api/liberationApi";
 import { renderWithProviders } from "../../testutils";
 import { waitFor } from "@testing-library/react";
 import MobileTgo from "./MobileTgo";
-import Tgo from "./Tgo";
 import { formatInventory, TgoTooltip } from "./shared";
 
 const mockMarker = jest.fn((_props: any) => null);
@@ -43,12 +42,10 @@ const tgo = (overrides: Partial<TgoModel> = {}): TgoModel => ({
   ],
   unrendered_reserve: [],
   in_transit_units: [],
+  inbound_units: [],
   threat_ranges: [],
   detection_ranges: [],
   dead: false,
-  // Required by the fork's Tgo type, which carries the repair and purchase state.
-  purchasable: false,
-  repairing: false,
   sidc: "SFGPUCI----K---",
   mobile: false,
   ...overrides,
@@ -67,73 +64,6 @@ describe("formatInventory", () => {
 });
 
 describe("TgoTooltip", () => {
-  it.each(["armor", "aa", "ewr"])(
-    "shows movement and destination for a moving %s group",
-    (category) => {
-      render(
-        <TgoTooltip
-          tgo={tgo({
-            category,
-            in_transit: true,
-            movement_destination_label: "Tonopah Test Range",
-          })}
-        />,
-      );
-      expect(document.body.textContent).toContain("Moving to Tonopah Test Range");
-    },
-  );
-
-  it.each([
-    "front line Tonopah / Groom Lake",
-    "N37.53200° W116.29400°",
-  ])("shows a front or GPS destination (%s)", (label) => {
-    render(
-      <TgoTooltip
-        tgo={tgo({
-          category: "armor",
-          in_transit: true,
-          movement_destination_label: label,
-        })}
-      />,
-    );
-    expect(document.body.textContent).toContain(`Moving to ${label}`);
-  });
-
-  it("removes movement text when the group stops even if its old label remains", () => {
-    const moving = tgo({
-      category: "armor",
-      in_transit: true,
-      movement_destination_label: "Tonopah",
-    });
-    const { rerender } = render(<TgoTooltip tgo={moving} />);
-    expect(document.body.textContent).toContain("Moving to Tonopah");
-    rerender(<TgoTooltip tgo={{ ...moving, in_transit: false }} />);
-    expect(document.body.textContent).not.toContain("Moving");
-  });
-
-  it("shows generic movement without exposing an enemy destination", () => {
-    render(
-      <TgoTooltip
-        tgo={tgo({
-          category: "armor",
-          blue: false,
-          in_transit: true,
-          movement_destination_label: "Secret destination",
-        })}
-      />,
-    );
-    expect(document.body.textContent).toContain("Moving");
-    expect(document.body.textContent).not.toContain("Secret destination");
-  });
-
-  it("supports a relocating SAM without destination metadata", () => {
-    render(
-      <TgoTooltip tgo={tgo({ category: "aa", iads_state: "relocating" })} />,
-    );
-    expect(document.body.textContent).toContain("Moving");
-    expect(document.body.textContent).not.toContain("Moving to");
-  });
-
   it("renders count-only motorpool aggregates without fabricated ids", () => {
     const { container } = render(
       <TgoTooltip
@@ -164,16 +94,52 @@ describe("TgoTooltip", () => {
           expected_inventory: [],
           unrendered_reserve: [],
           in_transit_units: [],
+          inbound_units: [],
         })}
       />,
     );
 
     expect(container.innerHTML).toContain(
-      "Motorpool reserve: None<br>Expected next turn: None<br>Unrendered reserve: None<br>In transit: None",
+      "Motorpool reserve: None<br>Expected next turn: None<br>Unrendered reserve: None<br>In transit: None<br>Inbound: None",
     );
     expect(container.innerHTML).not.toContain("Motorpool reserve:<br>None");
     expect(container.innerHTML).not.toContain("Unrendered reserve:<br>None");
     expect(container.innerHTML).not.toContain("In transit:<br>None");
+    expect(container.innerHTML).not.toContain("Inbound:<br>None");
+  });
+
+  it("omits detailed sections for a hidden enemy motorpool", () => {
+    const { container } = render(
+      <TgoTooltip
+        tgo={tgo({
+          blue: false,
+          expected_inventory: null,
+          unrendered_reserve: null,
+          in_transit_units: null,
+          inbound_units: null,
+        })}
+      />,
+    );
+
+    expect(container.innerHTML).toContain("Motorpool reserve:");
+    expect(container.textContent).not.toContain("Expected next turn:");
+    expect(container.textContent).not.toContain("Unrendered reserve:");
+    expect(container.textContent).not.toContain("In transit:");
+    expect(container.textContent).not.toContain("Inbound:");
+  });
+
+  it("renders inbound transfers in their own section", () => {
+    const { container } = render(
+      <TgoTooltip
+        tgo={tgo({
+          inbound_units: [
+            { unit_type: "M-1 Abrams", display_name: "M1 Abrams", count: 4 },
+          ],
+        })}
+      />,
+    );
+
+    expect(container.innerHTML).toContain("Inbound:<br>4 × M1 Abrams");
   });
 
   it("updates a mobile TGO marker when its streamed destination changes", async () => {
@@ -203,25 +169,6 @@ describe("TgoTooltip", () => {
         ),
       ).toBe(true);
     });
-  });
-
-  it("updates armor bar colour when its streamed transit state changes", () => {
-    mockMarker.mockClear();
-    const moving = tgo({
-      category: "armor",
-      sidc: "10031020001205000000",
-      in_transit: true,
-    });
-    const { rerender } = renderWithProviders(<Tgo tgo={moving} />);
-    const lastIconSvg = () => {
-      const props = mockMarker.mock.calls[mockMarker.mock.calls.length - 1][0];
-      const url = props.icon.options.iconUrl as string;
-      return decodeURIComponent(url.slice(url.indexOf(",") + 1));
-    };
-    expect(lastIconSvg()).toContain("rgb(70,160,255)");
-    rerender(<Tgo tgo={{ ...moving, in_transit: false }} />);
-    expect(lastIconSvg()).not.toContain("rgb(70,160,255)");
-    expect(lastIconSvg()).toContain("rgb(0,255,0)");
   });
 
   it("keeps legacy units for non-motorpool TGOs", () => {

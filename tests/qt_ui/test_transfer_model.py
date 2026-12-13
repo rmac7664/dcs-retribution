@@ -179,7 +179,9 @@ class FakePurchaseAdapter:
 def _game_model(game: Any, transfer_model: Any = None) -> Any:
     if transfer_model is None:
         transfer_model = MagicMock()
-    return SimpleNamespace(game=game, transfer_model=transfer_model)
+    return SimpleNamespace(
+        game=game, transfer_model=transfer_model, red_ato_model=MagicMock()
+    )
 
 
 def _ground_purchase_fixture(
@@ -202,7 +204,10 @@ def _ground_purchase_fixture(
             coalition, "budget", coalition.budget + amount
         ),
     )
-    game = SimpleNamespace(settings=SimpleNamespace(enable_enemy_buy_sell=False))
+    game = SimpleNamespace(
+        settings=SimpleNamespace(enable_enemy_buy_sell=False),
+        refresh_motorpools=lambda *_cps, **_kw: False,
+    )
     adapter = GroundUnitPurchaseAdapter(
         cast(Any, cp),
         cast(Any, coalition),
@@ -582,7 +587,7 @@ def test_sim_update_resets_rows_when_pending_transfers_are_replaced(
     model.inventory_changed.connect(lambda: inventory_refreshes.append(1))
 
     blue.pending_transfers = []
-    sim_controller.sim_update.emit(GameUpdateEvents())
+    sim_controller.sim_update.emit(GameUpdateEvents().update_supply_routes())
 
     assert model.rowCount() == 0
     assert resets == [1]
@@ -605,7 +610,7 @@ def test_sim_update_resets_rows_when_pending_transfer_is_removed(
     cast(Any, model).modelReset.connect(lambda: resets.append(1))
 
     blue.pending_transfers.remove(transfer)
-    sim_controller.sim_update.emit(GameUpdateEvents())
+    sim_controller.sim_update.emit(GameUpdateEvents().update_supply_routes())
 
     assert model.rowCount() == 0
     assert resets == [1]
@@ -652,7 +657,7 @@ def test_blue_insert_precedes_visible_red_rows(app: QApplication) -> None:
 def test_authorized_red_insert_uses_snapshot_visibility(
     app: QApplication,
 ) -> None:
-    """An authorized RED transfer inserts only when RED rows are in the model."""
+    """A RED transfer is refused while RED rows are hidden from the model."""
     blue = _make_pending(Player.BLUE)
     red = _make_pending(Player.RED)
     game = _game_with_settings(blue, red, enemy_buy_sell=False)
@@ -662,15 +667,15 @@ def test_authorized_red_insert_uses_snapshot_visibility(
         lambda parent, first, last: inserts.append((first, last))
     )
 
-    # Authorization is live, while the row list is a visibility snapshot until
-    # sync_game_and_visibility is called.
+    # Authorization follows the same visibility snapshot as the rows, so turning
+    # the cheat on does nothing until sync_game_and_visibility is called.
     game.settings.enable_enemy_buy_sell = True
     origin = _cp("Red Origin", captured=Player.RED)
     destination = _cp("Red Dest", captured=Player.RED)
     transfer = _transfer(origin, destination, Player.RED)
     model.new_transfer(transfer, datetime.now())
 
-    assert red.pending_transfers == [transfer]
+    assert red.pending_transfers == []
     assert inserts == []
     assert model.rowCount() == 0
 
@@ -1061,18 +1066,10 @@ def test_settings_apply_enqueues_all_motorpool_control_points(
     game = SimpleNamespace(
         theater=SimpleNamespace(controlpoints=[first, second]),
         compute_unculled_zones=lambda _events: None,
+        refresh_motorpools=lambda *cps, events: updated_at.append((events, cps)),
     )
     widget.game = cast(Any, game)
 
-    def record_motorpool_update(
-        events: GameUpdateEvents, *control_points: Any
-    ) -> GameUpdateEvents:
-        updated_at.append((events, control_points))
-        return events
-
-    monkeypatch.setattr(
-        GameUpdateEvents, "update_motorpools_at", record_motorpool_update
-    )
     monkeypatch.setattr(
         "qt_ui.windows.settings.QSettingsWindow.EventStream.put_nowait",
         lambda events: published.append(events),
@@ -1182,18 +1179,10 @@ def test_settings_load_enqueues_all_motorpool_control_points(
         SimpleNamespace(
             theater=SimpleNamespace(controlpoints=[first, second]),
             compute_unculled_zones=lambda _events: None,
+            refresh_motorpools=lambda *cps, events: updated_at.append((events, cps)),
         ),
     )
 
-    def record_motorpool_update(
-        events: GameUpdateEvents, *control_points: Any
-    ) -> GameUpdateEvents:
-        updated_at.append((events, control_points))
-        return events
-
-    monkeypatch.setattr(
-        GameUpdateEvents, "update_motorpools_at", record_motorpool_update
-    )
     monkeypatch.setattr(
         qsw.EventStream, "put_nowait", lambda events: published.append(events)
     )

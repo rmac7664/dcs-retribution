@@ -3,13 +3,10 @@ from __future__ import annotations
 from dataclasses import replace
 from itertools import permutations
 import pickle
-
-import pytest
 from types import SimpleNamespace
 from typing import Any, TYPE_CHECKING, cast
 from unittest.mock import MagicMock
 
-import pytest
 from dcs.mapping import Point
 from dcs.terrain import Terrain
 from dcs.terrain.caucasus import Caucasus
@@ -18,15 +15,13 @@ from dcs.vehicles import Armor
 from game.dcs.groundunittype import GroundUnitType
 from game.missiongenerator.motorpoolpopulator import (
     MotorpoolPopulator,
-    _select_capped,
-    motorpool_rendered_unit_count,
-    motorpool_rendered_units,
+    projected_motorpool_count,
+    projected_motorpool_counts,
+    select_capped,
 )
-from game.theater.base import Base
 from game.theater.controlpoint import ControlPoint
 from game.theater.presetlocation import PresetLocation
 from game.theater.theatergroundobject import MotorpoolGroundObject
-from game.theater.theatergroup import TheaterGroup
 from game.utils import Heading
 
 if TYPE_CHECKING:
@@ -102,7 +97,54 @@ def test_select_capped_uses_stable_allocation_behavior() -> None:
     expected = {alpha: 1, bravo: 1}
 
     for order in permutations(((charlie, 1), (alpha, 1), (bravo, 1))):
-        assert _select_capped(dict(order), 2) == expected
+        assert select_capped(dict(order), 2) == expected
+
+
+def test_changing_one_type_count_keeps_other_type_placements_stable() -> None:
+    """Dealing each type on its own slot counter means growing one type does
+    not move another type's units between motorpools."""
+    abrams = _gut()
+    bradley = next(GroundUnitType.for_dcs_type(Armor.M_2_Bradley))
+    first, second, cp = _two_motorpools({abrams: 2, bradley: 1})
+    game = _game([cp], cap=10)
+    populator = MotorpoolPopulator(cast("Game", game))
+    populator.populate()
+
+    def bradleys() -> dict[Any, tuple[MotorpoolGroundObject, Any]]:
+        return {
+            tgo.motorpool_projection_keys[unit.id]: (tgo, unit)
+            for tgo in (first, second)
+            for group in tgo.groups
+            for unit in group.units
+            if tgo.motorpool_unit_types[group.id] is bradley
+        }
+
+    before = bradleys()
+    assert len(before) == 1
+
+    cp.base.armor = {abrams: 3, bradley: 1}
+    populator.populate()
+
+    after = bradleys()
+    assert set(after) == set(before)
+    for key, (tgo, unit) in before.items():
+        assert after[key][0] is tgo
+        assert after[key][1] is unit
+
+
+def test_generated_group_placement_matches_projected_counts() -> None:
+    abrams = _gut()
+    bradley = next(GroundUnitType.for_dcs_type(Armor.M_2_Bradley))
+    first, second, cp = _two_motorpools({abrams: 7, bradley: 5})
+    cap = 8
+
+    MotorpoolPopulator(cast("Game", _game([cp], cap=cap))).populate()
+
+    counts = projected_motorpool_counts([first, second], cap)
+    assert len(_units(first)) == counts[first.id]
+    assert len(_units(second)) == counts[second.id]
+    assert len(_units(first)) == projected_motorpool_count(first, cap)
+    assert len(_units(second)) == projected_motorpool_count(second, cap)
 
 
 def test_motorpool_unit_ids_share_campaign_allocator_with_other_tgos() -> None:
@@ -130,66 +172,6 @@ def test_populate_disabled_renders_nothing() -> None:
     tgo, cp = _motorpool({gut: 5})
     MotorpoolPopulator(cast("Game", _game([cp], cap=10, enabled=False))).populate()
     assert tgo.groups == []
-
-
-@pytest.mark.parametrize(
-    ("enabled", "cap"),
-    [(False, 10), (True, 0)],
-)
-def test_rendered_unit_count_ignores_stale_groups_when_not_rendering(
-    enabled: bool, cap: int
-) -> None:
-    gut = _gut()
-    tgo, _cp = _motorpool({gut: 5})
-    tgo.groups = cast("list[TheaterGroup]", [SimpleNamespace(alive_units=1)])
-
-    assert motorpool_rendered_unit_count(tgo, enabled, cap) == 0
-
-
-def test_rendered_unit_count_uses_current_reserve_after_consuming_snapshot() -> None:
-    gut = _gut()
-    tgo, cp = _motorpool({gut: 3})
-    cp.base = Base()
-    cp.base.armor = {gut: 3}
-    game = _game([cp], cap=10)
-    MotorpoolPopulator(cast("Game", game)).populate()
-
-    assert motorpool_rendered_unit_count(tgo, motorpool_enabled=True, spawn_cap=10) == 3
-
-    # Mission losses consume the persistent reserve while the populated groups
-    # remain as the previous mission's ephemeral render snapshot.
-    cp.base.commit_losses({gut: 3})
-
-    assert motorpool_rendered_unit_count(tgo, motorpool_enabled=True, spawn_cap=10) == 0
-
-
-def test_rendered_units_are_the_types_behind_the_count() -> None:
-    gut = _gut()
-    tgo, cp = _motorpool({gut: 3})
-    cp.base = Base()
-    cp.base.armor = {gut: 3}
-
-    units = motorpool_rendered_units(tgo, motorpool_enabled=True, spawn_cap=10)
-
-    assert units == [gut] * 3
-    assert len(units) == motorpool_rendered_unit_count(tgo, True, 10)
-    assert motorpool_rendered_units(tgo, motorpool_enabled=False, spawn_cap=10) == []
-
-
-def test_planner_count_matches_next_renderer_after_reserve_replenishment() -> None:
-    gut = _gut()
-    tgo, cp = _motorpool({gut: 3})
-    game = cast("Game", _game([cp], cap=10))
-    pop = MotorpoolPopulator(game)
-    pop.populate()
-
-    cp.base.armor[gut] += 3
-    planner_count = motorpool_rendered_unit_count(tgo, True, 10)
-
-    pop.populate()
-    rendered_count = sum(len(g.units) for g in tgo.groups)
-
-    assert planner_count == rendered_count == 6
 
 
 def test_populate_is_idempotent_across_runs() -> None:
@@ -348,14 +330,6 @@ def test_mixed_type_growth_uses_unoccupied_grid_slot() -> None:
     }
 
 
-@pytest.mark.xfail(
-    reason="Upstream PRs #959 and #960 disagree: this test is #959's and asserts that "
-    "re-populating an unpickled motorpool keeps its group and unit ids, while #960 "
-    "rewrote reconciliation to match by identity off connected_objectives, where the "
-    "restored object is not registered. Nothing in the fork is involved; it is for "
-    "upstream to reconcile when the two land.",
-    strict=True,
-)
 def test_reconcile_after_pickle_preserves_matching_ids() -> None:
     gut = _gut()
     tgo, cp = _motorpool({gut: 3})
@@ -664,11 +638,9 @@ def test_cached_motorpool_plan_survives_unchanged_reconciliation() -> None:
         ingress=ingress,
         targets=[waypoint],
     )
-    # The flight plan labels its join and split from the package's flight count
-    # (they read NAV when the flight is the whole package), so the stand-in
-    # flight needs a package.
-    flight = SimpleNamespace(package=SimpleNamespace(flights=[]))
-    cached_plan = StrikeFlightPlan(cast(Any, flight), layout)
+    cached_plan = StrikeFlightPlan(
+        cast(Any, SimpleNamespace(package=SimpleNamespace(flights=[]))), layout
+    )
     cached_targets = list(cached_plan.layout.ingress.targets)
 
     populator.populate()

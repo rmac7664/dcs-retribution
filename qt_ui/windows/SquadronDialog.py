@@ -975,8 +975,12 @@ class SquadronDialog(QDialog):
         self.roster_tiles: dict[str, QLabel] = {}
         left_column.addLayout(self._build_roster_tiles())
 
-        # Buying aircraft is only meaningful for the player's own squadrons.
-        if self.squadron.player.is_blue:
+        # Buying aircraft is allowed for the player's own squadrons, and for OPFOR's
+        # when the "Enable OPFOR Buy/Sell actions" cheat is on.
+        if (
+            self.squadron.player.is_blue
+            or self.ato_model.game.settings.enable_enemy_buy_sell
+        ):
             self.purchase_adapter: AircraftPurchaseAdapter = AircraftPurchaseAdapter(
                 self.squadron.location
             )

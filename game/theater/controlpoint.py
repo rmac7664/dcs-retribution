@@ -62,7 +62,7 @@ from game.sidc import (
     Status,
     SymbolSet,
 )
-from game.theater.presetlocation import PresetLocation
+from game.theater.presetlocation import ExactSitePreset, PresetLocation
 from game.utils import Distance, Heading, meters
 from pydcs_extensions import L02, L52, L61, USS_Bon_Homme_Richard
 from .base import Base
@@ -208,6 +208,9 @@ class PresetLocations:
     #: Locations of EWRs.
     ewrs: List[PresetLocation] = field(default_factory=list)
 
+    #: Air-defense sites drawn unit by unit (the FIXED name prefix), kept as drawn.
+    exact_air_defenses: List[ExactSitePreset] = field(default_factory=list)
+
     #: Locations of map scenery to create zones for.
     scenery: List[SceneryGroup] = field(default_factory=list)
 
@@ -328,6 +331,22 @@ class GroundUnitAllocations:
 
 # Default retained for callers constructing a standalone RunwayStatus.
 RUNWAY_REPAIR_TURNS = DEFAULT_RUNWAY_REPAIR_TURNS
+
+
+@dataclass(frozen=True)
+class GroundInventoryBuckets:
+    """Motorpool inventory at a control point, split by where the units are.
+
+    ``expected_inventory`` is the local base inventory plus purchase orders that
+    will be commissioned here. ``inbound_units`` is inbound transfers plus
+    purchase orders that will be sourced from another control point.
+    ``in_transit_units`` is the owning coalition's transfers staged here and
+    bound elsewhere.
+    """
+
+    expected_inventory: dict[GroundUnitType, int]
+    inbound_units: dict[GroundUnitType, int]
+    in_transit_units: dict[GroundUnitType, int]
 
 
 @dataclass
@@ -1398,6 +1417,62 @@ class ControlPoint(MissionTarget, SidcDescribable, ABC):
             dict(pending_transfer),
             dict(transferring_out),
         )
+
+    @property
+    def detailed_ground_inventory_visible(self) -> bool:
+        """True when the player may inspect detailed motorpool buckets here.
+
+        Enemy purchase orders, transfers and reserves are hidden unless the
+        enemy buy/sell cheat allows viewing them. Rendered units at the
+        motorpool stay visible either way because they are physical vehicles
+        on the map.
+        """
+        if self.captured.is_blue:
+            return True
+        return bool(
+            getattr(self.coalition.game.settings, "enable_enemy_buy_sell", False)
+        )
+
+    def ground_inventory_buckets(self) -> GroundInventoryBuckets:
+        """Classifies ground units at this control point by their actual source.
+
+        Only reads the owning coalition's transfers, so another side's staged or
+        inbound transfers are never disclosed, including after a capture changes
+        the owning coalition.
+        """
+        local_orders: dict[GroundUnitType, int] = defaultdict(int)
+        inbound_orders: dict[GroundUnitType, int] = defaultdict(int)
+        game = self.coalition.game
+        for unit_type, count in self.ground_unit_orders.units.items():
+            if not isinstance(unit_type, GroundUnitType) or not count:
+                continue
+            # Mirrors GroundUnitOrders.find_ground_unit_source, which runs after
+            # the turn counter increments: its `game.turn == 1` case is the end
+            # of turn 0, which can_recruit_ground_units already covers.
+            if self.can_recruit_ground_units(game):
+                local_orders[unit_type] += count
+            else:
+                inbound_orders[unit_type] += count
+
+        expected: dict[GroundUnitType, int] = defaultdict(int)
+        for unit_type in set(self.base.armor) | set(local_orders):
+            expected[unit_type] = (
+                self.base.total_units_of_type(unit_type) + local_orders[unit_type]
+            )
+
+        inbound: dict[GroundUnitType, int] = defaultdict(int)
+        outbound: dict[GroundUnitType, int] = defaultdict(int)
+        for transfer in self.coalition.transfers:
+            if transfer.destination == self:
+                for unit_type, count in transfer.units.items():
+                    inbound[unit_type] += count
+            elif transfer.position == self:
+                for unit_type, count in transfer.units.items():
+                    outbound[unit_type] += count
+        for unit_type, count in inbound_orders.items():
+            inbound[unit_type] += count
+
+        return GroundInventoryBuckets(expected, inbound, outbound)
 
     @property
     def income_per_turn(self) -> int:

@@ -50,7 +50,8 @@ def _adapter(commands_the_coalition: bool) -> tuple[Any, Any]:
         coalition, "budget", coalition.budget + amount
     )
     game: Any = SimpleNamespace(
-        settings=SimpleNamespace(enable_enemy_buy_sell=False)  # the cheat is OFF
+        settings=SimpleNamespace(enable_enemy_buy_sell=False),  # the cheat is OFF
+        refresh_motorpools=lambda *_cps, **_kw: None,
     )
     return unit, GroundUnitPurchaseAdapter(
         cast(Any, cp),

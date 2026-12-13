@@ -1635,7 +1635,9 @@ class QSettingsWidget(QtWidgets.QWizardPage, SettingsContainer):
             return
         events = GameUpdateEvents()
         self.game.compute_unculled_zones(events)
-        events.update_motorpools_at(*self.game.theater.controlpoints)
+        # Payload building no longer reconciles motorpools; do it here, without
+        # replanning any ATO.
+        self.game.refresh_motorpools(*self.game.theater.controlpoints, events=events)
         EventStream.put_nowait(events)
         GameUpdateSignal.get_instance().updateGame(self.game)
 
