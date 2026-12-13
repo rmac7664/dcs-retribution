@@ -1,0 +1,34 @@
+{
+    "nameInUI": "Inaccurate AAA (Stormtrooper-style)",
+    "descriptionInUI": "Unguided AAA sites (ZU-23, S-60, KS-19, Bofors, WWII flak and similar) stop aiming straight at aircraft and instead put a barrage ahead of the nearest enemy aircraft they can see. Aircraft that hold course can still fly into it; aircraft that manoeuvre usually won't. Applies to players and AI. Radar-directed guns (Shilka, Gepard, Vulcan) and any site that includes missiles are left alone, as are front-line and convoy groups.",
+    "defaultValue": true,
+    "specificOptions": [
+        {
+            "nameInUI": "Barrage spread around the aim point (m)",
+            "mnemonic": "spread",
+            "minimumValue": 20,
+            "maximumValue": 1000,
+            "defaultValue": 150
+        },
+        {
+            "nameInUI": "Maximum engagement range (m)",
+            "mnemonic": "maxRange",
+            "minimumValue": 1000,
+            "maximumValue": 15000,
+            "defaultValue": 6000
+        },
+        {
+            "nameInUI": "Log controlled sites to dcs.log",
+            "mnemonic": "debug",
+            "defaultValue": false
+        }
+    ],
+    "scriptsWorkOrders": [],
+    "configurationWorkOrders": [
+        {
+            "file": "flakspread.lua",
+            "mnemonic": "flakspread"
+        }
+    ],
+    "otherResourceFiles": []
+}

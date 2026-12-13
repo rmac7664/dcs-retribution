@@ -57,6 +57,18 @@ then sits still on deck. Removed units are listed in `RetributionDeckCleared` so
 `dcs_retribution.lua` doesn't count them as losses. Log lines start with
 `DECKCLEAR:`.
 
+## Inaccurate AAA
+
+`resources/plugins/flakspread` (on by default, added 2026-12): Stormtrooper-style
+AAA, written for this build (WirtsTools' Stormtrooper AA is the idea, but its
+licence is non-commercial and it needs `AA_` group names). Mission generation
+passes the DCS names of air defence site groups as `dcsRetribution.AirDefenseGroups`;
+the script takes over a site only if its guns have no radar and it has no missile
+launchers, sets it to engage ground targets only, and every few seconds orders
+FireAtPoint well ahead of the nearest visible enemy aircraft (players and AI) with
+random spread. Log lines start with `FlakSpread|`. Not yet tested in DCS: if the
+guns stay silent, FireAtPoint at altitude is the first suspect.
+
 ## How Retribution works (short)
 
 - Turn: `Game.initialize_turn` plans (AI missions, purchases); mission generation

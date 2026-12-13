@@ -20,6 +20,7 @@ from game.plugins import LuaPluginManager
 from game.settings.settings import MISSION_LOG_OPTIONS
 from game.squadrons.pilotnameformat import format_pilot_name
 from game.theater import TheaterGroundObject
+from game.theater.theatergroundobject import IadsGroundObject
 from game.theater.theatergroup import SceneryUnit
 from game.theater.iadsnetwork.iadsrole import IadsRole
 from game.utils import escape_string_for_lua
@@ -464,6 +465,17 @@ class LuaGenerator:
                     aa_item.add_key_value("range", str(threat_range.meters))
                     aa_item.add_key_value("positionX", str(ground_object.position.x))
                     aa_item.add_key_value("positionY", str(ground_object.position.y))
+
+        # DCS names of air defence site groups, for scripts that should leave
+        # front-line and convoy groups alone (Inaccurate AAA).
+        air_defense_groups = [
+            g.group_name
+            for cp in self.game.theater.controlpoints
+            for ground_object in cp.ground_objects
+            if isinstance(ground_object, IadsGroundObject)
+            for g in ground_object.groups
+        ]
+        lua_data.add_item("AirDefenseGroups").set_data_array(air_defense_groups)
 
         # Generate IADS Lua Item
         iads_object = lua_data.add_item("IADS")

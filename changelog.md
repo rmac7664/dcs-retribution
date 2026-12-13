@@ -1,6 +1,7 @@
 ﻿# Escalation v1.0.0
 
 ## Features/Improvements
+* **[Plugins]** New Inaccurate AAA plugin (on by default): unguided AAA sites fire a barrage ahead of enemy aircraft instead of aiming straight at them.
 * **[Mission Generation]** Player F-14s get FP/IP/ST/DP/HA navigation points and player F-4Es get waypoint types (IP, TGT, VIP ...) in waypoint names, with a Nav points tab to change them.
 * **[Radio]** With DCS-ATC presets on, the in-game AWACS also gets a preset, right after SkyEye.
 * **[General]** Remove the logistics system (limited fuel and munitions, supply runs, replenishment ships) from this build; it is developed separately. Saves that had it switched off load as before.
