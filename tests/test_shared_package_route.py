@@ -24,6 +24,7 @@ from game.utils import feet
 
 class FlightStub:
     def __init__(self, **kwargs: Any) -> None:
+        self.client_count = 0
         self.__dict__.update(kwargs)
 
 
