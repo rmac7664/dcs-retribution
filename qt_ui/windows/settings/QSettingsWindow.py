@@ -49,6 +49,11 @@ from game.settings import (
     Settings,
     TextOption,
 )
+from game.ato.startdefaults import (
+    START_SETTINGS,
+    apply_start_setting,
+    defaults_now,
+)
 from game.settings.ISettingsContainer import SettingsContainer
 from game.settings.settings import (
     LIVE_PILOTS_FRIENDSHIP_SECTION,
@@ -840,7 +845,14 @@ class AutoSettingsLayout(QGridLayout):
         combobox = QComboBox()
 
         def on_changed(index: int) -> None:
+            game = getattr(self.sc, "game", None)
+            start_setting = game is not None and name in START_SETTINGS
+            if start_setting:
+                before = defaults_now(game)
             self.sc.settings.__dict__[name] = combobox.itemData(index)
+            if start_setting:
+                # Already-planned flights follow the new start type this turn.
+                apply_start_setting(game, before)
             self.settings_changed()
 
         for text, value in description.choices.items():

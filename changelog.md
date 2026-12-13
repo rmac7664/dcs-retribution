@@ -126,6 +126,7 @@
 * **[UI]** Double-clicking a log entry that names a base or site moves the map to it, without zooming.
 
 ## Fixes
+* **[Mission Generation]** Changing a default start type in the settings now applies to flights already planned this turn, not only from the next turn.
 * **[Campaigns]** Campaigns that name the Falklands theater load again after it was renamed South Atlantic.
 * **[Planning]** Carriers get one BARCAP per rotation like other bases, instead of two at the same time.
 * **[UI]** Opening a SAM site from a campaign saved before ground movement existed no longer raises an error.
