@@ -37,6 +37,9 @@ class FlightWaypoint:
     # User override; None = follow the auto names. Invariant: never "" — apply_name_edit
     # stores None instead of an empty string, so `custom_name or pretty_name` is safe.
     custom_name: str | None = None
+    # F-4E waypoint type phrase (see game/ato/navpoints.py): None follows the
+    # automatic choice, "" means none.
+    nav_tag: str | None = None
     only_for_player: bool = False
     flyover: bool = False
 
@@ -109,6 +112,7 @@ class FlightWaypoint:
         # attribute access on a reloaded waypoint is safe.
         state.setdefault("custom_name", None)
         state.setdefault("altitude_is_manual", False)
+        state.setdefault("nav_tag", None)
         self.__dict__.update(state)
 
     def __deepcopy__(self, memo: Optional[Dict[int, Any]] = None) -> FlightWaypoint:

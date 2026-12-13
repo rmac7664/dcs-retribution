@@ -43,6 +43,7 @@ if TYPE_CHECKING:
     from .flightmember import FlightMember
     from .flightplans.flightplan import FlightPlan
     from .flightwaypoint import FlightWaypoint
+    from .navpoints import NavPointChoice
     from .package import Package
     from .starttype import StartType
     from game.utils import Distance
@@ -108,6 +109,9 @@ class Flight(
         # objective and do NOT return home: at turn end they redeploy to the base
         # if it was captured, otherwise they are lost. Player/planner toggled.
         self.remain_at_destination = False
+        #: F-14 navigation points the player chose, by code ("HA", "DP" ...). Codes
+        #: not here use the automatic choice (see game/ato/navpoints.py).
+        self.tomcat_points: dict[str, NavPointChoice] = {}
 
         # Transient (not persisted): when set, the next time this flight
         # transitions out of WaitingForStart the simulation halts. Used by
@@ -219,6 +223,7 @@ class Flight(
         state.setdefault("refuel_before_push", False)
         state.setdefault("tanking_minutes", None)
         state.setdefault("remain_at_destination", False)
+        state.setdefault("tomcat_points", {})
         self.__dict__.update(state)
         if isinstance(self.roster, FlightRoster):
             self.roster = FlightMembers.from_roster(self, self.roster)

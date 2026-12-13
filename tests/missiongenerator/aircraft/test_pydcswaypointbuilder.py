@@ -23,6 +23,7 @@ def _waypoint(custom_name: str | None) -> FlightWaypoint:
 def _base_builder(custom_name: str | None) -> PydcsWaypointBuilder:
     builder = PydcsWaypointBuilder.__new__(PydcsWaypointBuilder)
     builder.waypoint = _waypoint(custom_name)
+    builder.flight = SimpleNamespace(client_count=0)  # type: ignore[assignment]
     return builder
 
 
@@ -30,7 +31,7 @@ def _target_builder(custom_name: str | None, f15e: bool) -> TargetBuilder:
     builder = TargetBuilder.__new__(TargetBuilder)
     builder.waypoint = _waypoint(custom_name)
     builder.flight = SimpleNamespace(  # type: ignore[assignment]
-        unit_type=SimpleNamespace(use_f15e_waypoint_names=f15e)
+        unit_type=SimpleNamespace(use_f15e_waypoint_names=f15e), client_count=0
     )
     return builder
 

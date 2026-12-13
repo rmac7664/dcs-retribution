@@ -7,6 +7,10 @@ from qt_ui.windows.mission.flight.payload.QFlightPayloadTab import QFlightPayloa
 from qt_ui.windows.mission.flight.settings.QGeneralFlightSettingsTab import (
     QGeneralFlightSettingsTab,
 )
+from qt_ui.windows.mission.flight.navpoints.QFlightNavPointsTab import (
+    QFlightNavPointsTab,
+    has_nav_points,
+)
 from qt_ui.windows.mission.flight.waypoints.QFlightWaypointTab import QFlightWaypointTab
 
 
@@ -54,6 +58,9 @@ class QFlightPlanner(QTabWidget):
         self.addTab(self.general_settings_tab, "General")
         self.addTab(self.payload_tab, "Payload")
         self.waypoints_index = self.addTab(self.waypoint_tab, "Waypoints")
+        # F-14 navigation points and F-4E waypoint types, for player flights.
+        if has_nav_points(flight):
+            self.addTab(QFlightNavPointsTab(flight), "Nav points")
         self.setCurrentIndex(0)
 
         # Restyled here rather than in style.css: this is the only tab bar in the

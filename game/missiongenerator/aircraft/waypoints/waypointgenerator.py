@@ -13,6 +13,7 @@ from dcs.task import StartCommand
 from dcs.triggers import Event, TriggerOnce, TriggerRule
 from dcs.unitgroup import FlyingGroup
 
+from game.ato.navpoints import is_tomcat, tomcat_points
 from game.ato import Flight, FlightWaypoint, FlightType
 from game.ato.flightstate import InFlight, WaitingForStart
 from game.ato.flightplans.formation import FormationLayout
@@ -130,6 +131,7 @@ class WaypointGenerator:
         for idx, point in enumerate(filtered_points):
             generated.append((point, self.builder_for_waypoint(point).build()))
 
+        self.add_tomcat_nav_points()
         configure_wait(self.flight, self.group, generated)
         mark_return(self.flight, generated)
         self._resolve_locked_speed_time_conflicts()
@@ -149,6 +151,14 @@ class WaypointGenerator:
         if isinstance(self.flight.state, InFlight):
             kneeboard_waypoints = waypoints[self.flight.state.waypoint_index :]
         return mission_start_time, kneeboard_waypoints
+
+    def add_tomcat_nav_points(self) -> None:
+        """The F-14's fix point, initial point, surface target, defended point and
+        hostile area, for flights with players (see game/ato/navpoints.py)."""
+        if not self.flight.client_count or not is_tomcat(self.flight):
+            return
+        for point in tomcat_points(self.flight):
+            self.group.add_nav_target_point(point.position, point.code)
 
     def _resolve_locked_speed_time_conflicts(self) -> None:
         """Unlock the speed on any waypoint that has a locked speed while sitting
