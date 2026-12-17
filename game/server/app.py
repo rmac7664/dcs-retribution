@@ -22,6 +22,7 @@ from . import (
     waypoints,
     iadsnetwork,
     retributionai,
+    terrainmap,
 )
 from .security import TokenAuthMiddleware
 from .settings import ServerSettings
@@ -60,6 +61,7 @@ app.include_router(tgos.router)
 app.include_router(waypoints.router)
 app.include_router(iadsnetwork.router)
 app.include_router(retributionai.router)
+app.include_router(terrainmap.router)
 
 
 @app.exception_handler(SideNotAllowedError)

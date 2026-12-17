@@ -69,6 +69,27 @@ FireAtPoint well ahead of the nearest visible enemy aircraft (players and AI) wi
 random spread. Log lines start with `FlakSpread|`. Not yet tested in DCS: if the
 guns stay silent, FireAtPoint at altitude is the first suspect.
 
+## DCS Terrain map
+
+A planning-map base layer drawn from DCS's own terrain (added 2026-12), so points
+like F-4E VIPs can be picked against what exists in the sim. Three steps:
+
+1. `tools/terrainmap/make_export_mission.py THEATRE CX CZ HALF OUT.miz` builds a
+   mission that runs `terrain_export.lua`; flown as spectator in DCS it samples
+   heights (100 m), surface type (50 m: water, road, runway) and the road and rail
+   networks (`land.findPathOnRoads` between 1 km probes), writing to
+   `Saved Games\DCS\Retribution\TerrainExport\<theatre>`.
+2. `tools/terrainmap/make_tiles.py EXPORT_DIR towns.lua OUT.mbtiles` renders WebP
+   tiles (zoom 7-13: relief, contours, water, roads, rails, DCS towns.lua names,
+   airfields). Needs cairocffi, so it runs in the cloud workspace, not the app.
+3. The app serves `Saved Games\DCS\Retribution\TerrainMap\<terrain.name>.mbtiles`
+   at `/terrain-map/...`; the map panel shows a "DCS Terrain" button only when the
+   file exists (Esri Topographic stays underneath outside the exported area).
+
+Tiles are made from DCS data, so they stay on Reid's PC, never in the repository.
+They don't follow DCS updates; re-export a theatre after a terrain update. Forests
+and built-up areas aren't available from the scripting API.
+
 ## How Retribution works (short)
 
 - Turn: `Game.initialize_turn` plans (AI missions, purchases); mission generation

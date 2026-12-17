@@ -149,3 +149,34 @@ it("restores repairable filters from the campaign over the local cache", async (
   ).not.toBeChecked();
   expect(screen.getByLabelText("Red: destroyed (repairable)")).toBeChecked();
 });
+
+it.each([true, false])(
+  "offers the DCS Terrain base map only when tiles exist (%s)",
+  async (available) => {
+    (backend.get as jest.Mock).mockImplementation((url: string) =>
+      Promise.resolve({
+        data:
+          url === "terrain-map/info"
+            ? { available, min_zoom: 7, max_zoom: 13, bounds: [8, 49, 11, 51] }
+            : { state: null },
+      }),
+    );
+    renderWithProviders(
+      <MapContainer center={[50, 9.5]} zoom={8}>
+        <MapLayersControl />
+      </MapContainer>,
+    );
+    await act(async () => {});
+    expect(screen.queryAllByText("DCS Terrain")).toHaveLength(
+      available ? 1 : 0,
+    );
+    if (available) {
+      fireEvent.click(screen.getByText("DCS Terrain"));
+      await waitFor(() =>
+        expect(
+          document.querySelector('img[src*="terrain-map/tiles/"]'),
+        ).not.toBeNull(),
+      );
+    }
+  },
+);

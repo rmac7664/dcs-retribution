@@ -7,11 +7,11 @@ import {
   useState,
 } from "react";
 import { createPortal } from "react-dom";
-import { useMap } from "react-leaflet";
+import { TileLayer, useMap } from "react-leaflet";
 import { BasemapLayer } from "react-esri-leaflet";
 import L from "leaflet";
 
-import backend from "../../api/backend";
+import backend, { HTTP_URL } from "../../api/backend";
 import {
   setHighlightEmitters,
   setShowDestroyedNonRepairable,
@@ -95,7 +95,16 @@ type LayerId =
   | "wind2000"
   | "wind8000";
 
-type BaseMap = "clarity" | "firefly" | "topo";
+type BaseMap = "clarity" | "firefly" | "topo" | "dcs";
+
+// The "DCS Terrain" map: tiles made from DCS's own terrain (tools/terrainmap),
+// served by the app for the campaign's theatre when a tile file exists.
+interface TerrainMapInfo {
+  available: boolean;
+  min_zoom: number;
+  max_zoom: number;
+  bounds: number[];
+}
 
 const OVERLAYS: Record<LayerId, { label: string; node: ReactNode }> = {
   controlPoints: { label: "Control points", node: <ControlPointsLayer /> },
@@ -492,10 +501,19 @@ export default function MapLayersControl({
   const toggleGroup = (key: string) =>
     setOpenGroups((g) => ({ ...g, [key]: !g[key] }));
 
+  const [terrainMap, setTerrainMap] = useState<TerrainMapInfo | null>(null);
+  useEffect(() => {
+    backend
+      .get("terrain-map/info")
+      .then((r) => setTerrainMap(r.data as TerrainMapInfo))
+      .catch(() => setTerrainMap(null));
+  }, []);
+  const dcsTerrain = baseMap === "dcs" && terrainMap?.available;
+
   const baseName =
     baseMap === "firefly"
       ? "ImageryFirefly"
-      : baseMap === "topo"
+      : baseMap === "topo" || baseMap === "dcs"
       ? "Topographic"
       : "ImageryClarity";
 
@@ -529,6 +547,7 @@ export default function MapLayersControl({
             ["clarity", "Clarity"],
             ["firefly", "Firefly"],
             ["topo", "Topographic"],
+            ...(terrainMap?.available ? [["dcs", "DCS Terrain"]] : []),
           ] as [BaseMap, string][]
         ).map(([k, label]) => (
           <button
@@ -563,6 +582,22 @@ export default function MapLayersControl({
   return (
     <>
       <BasemapLayer key={baseName} name={baseName} />
+      {dcsTerrain && terrainMap && (
+        <TileLayer
+          url={`${HTTP_URL}terrain-map/tiles/{z}/{x}/{y}`}
+          minNativeZoom={terrainMap.min_zoom}
+          maxNativeZoom={terrainMap.max_zoom}
+          bounds={
+            terrainMap.bounds.length === 4
+              ? [
+                  [terrainMap.bounds[1], terrainMap.bounds[0]],
+                  [terrainMap.bounds[3], terrainMap.bounds[2]],
+                ]
+              : undefined
+          }
+          attribution="Terrain from DCS World"
+        />
+      )}
       {/* Outside the toggles on purpose: see SelectedFlightPlanLayer. */}
       <SelectedFlightPlanLayer />
       {ALL_IDS.map((id) =>
