@@ -82,6 +82,17 @@ class CommonRadioChannelAllocator(RadioChannelAllocator):
             and comm2_id != radio_id
             and flight.num_radio_channels(comm2_id) > 1
         ):
+            # Only what COMM2 can tune (a CH-47's FM set can't take UHF ATC).
+            comm2 = getattr(flight.aircraft_type, "intra_flight_radio", None)
+            if comm2 is not None:
+                frequencies = [
+                    f
+                    for f in frequencies
+                    if any(
+                        r.minimum.hertz <= f.hertz < r.maximum.hertz
+                        for r in comm2.ranges
+                    )
+                ]
             self._assign_sequential(flight, comm2_id, 2, frequencies)
 
     @staticmethod

@@ -22,12 +22,14 @@ role: Transport
 variants:
   CH-47F Block I: {}
 radios:
+  # Radio 1 is the FM set (flight), radio 2 the AN/ARC-164 UHF set (ATC, AWACS,
+  # package), the same split as the UH-60L.
   intra_flight: AN/ARC-186(V) FM
-  inter_flight: AN/ARC-186(V) FM
+  inter_flight: AN/ARC-164
   channels:
     type: common
     intra_flight_radio_index: 1
-    inter_flight_radio_index: 1
+    inter_flight_radio_index: 2
 tasks:
   Air Assault: 120
   Transport: 110

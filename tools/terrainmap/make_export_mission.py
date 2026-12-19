@@ -14,7 +14,8 @@ import sys
 from pathlib import Path
 
 import dcs
-from dcs.action import DoScript
+from dcs.action import DoScript, DoScriptFile
+from dcs.translation import String
 from dcs.triggers import TriggerStart
 
 HERE = Path(__file__).resolve().parent
@@ -36,9 +37,15 @@ def main() -> None:
         f"TERRAIN_EXPORT = {{ centerX = {float(cx):.0f}, centerZ = {float(cz):.0f}, "
         f"halfSize = {float(half):.0f} }}\n"
     )
-    script = config + (HERE / "terrain_export.lua").read_text(encoding="utf-8")
     trigger = TriggerStart(comment="Terrain export")
-    trigger.add_action(DoScript(mission.string(script)))
+    # Inline text like Retribution's own triggers; a dictionary-backed string
+    # (mission.string) is not resolved by DCS for DO SCRIPT.
+    trigger.add_action(DoScript(String(config)))
+    trigger.add_action(
+        DoScriptFile(
+            mission.map_resource.add_resource_file(str(HERE / "terrain_export.lua"))
+        )
+    )
     mission.triggerrules.triggers.append(trigger)
     mission.set_description_text(
         "Exports terrain for the Escalation planning map. Fly as spectator and wait "

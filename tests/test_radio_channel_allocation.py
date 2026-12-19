@@ -212,3 +212,16 @@ def test_native_mission_and_support_page_agree_on_shared_tanker_channels(
     assert text.count("COMM2 Ch 5") == 2
     assert "COMM1 Ch 5" not in text
     assert "COMM2 Ch 6" not in text
+
+
+def test_mirror_skips_frequencies_the_second_radio_cannot_tune() -> None:
+    from game.radio.radios import get_radio
+
+    s = scenario()
+    # A CH-47F style split: UHF presets on radio 2, an FM-only set on radio 1.
+    s.flight.aircraft_type.intra_flight_radio = get_radio("AN/ARC-186(V) FM")
+    s.flight.intra_flight_channel = MHz(40)
+    CommonRadioChannelAllocator(2, 1).assign_channels_for_flight(s.flight, s.data)
+    assert s.flight.channels_for(MHz(250)) == [ChannelAssignment(2, 1)]
+    for freq in (MHz(250), MHz(253), MHz(311)):
+        assert all(c.radio_id == 2 for c in s.flight.channels_for(freq))

@@ -128,6 +128,7 @@
 * **[UI]** Double-clicking a log entry that names a base or site moves the map to it, without zooming.
 
 ## Fixes
+* **[Radios]** CH-47F players get ATC, AWACS and package presets on the UHF radio instead of only the FM radio, and presets are no longer copied onto a second radio that can't tune them.
 * **[Mission Generation]** Changing a default start type in the settings now applies to flights already planned this turn, not only from the next turn.
 * **[Campaigns]** Campaigns that name the Falklands theater load again after it was renamed South Atlantic.
 * **[Planning]** Carriers get one BARCAP per rotation like other bases, instead of two at the same time.
