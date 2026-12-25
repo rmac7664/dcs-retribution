@@ -19,13 +19,18 @@ variants:
   Phantom FGR.2: {}
   F-4EJ Phantom II: {}
 radios:
-  intra_flight: AN/ARC-164
+  # Radio 2 is the AUX receiver: receive-only, 265.0-284.9 MHz. The flight's
+  # frequency is picked from that band so it can be preset there for monitoring,
+  # and is also preset on COMM channel 1 (flight_on_inter_radio) so the pilot
+  # can transmit on it.
+  intra_flight: F-4E AUX
   inter_flight: AN/ARC-164
   channels:
     type: common
     namer: phantom
     intra_flight_radio_index: 2
     inter_flight_radio_index: 1
+    flight_on_inter_radio: true
 default_overrides:
   INSAlignmentStored: true
   #Quality: 100

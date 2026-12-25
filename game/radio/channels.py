@@ -45,6 +45,17 @@ class CommonRadioChannelAllocator(RadioChannelAllocator):
     #: index of the panel_radio field of the pydcs.dcs.planes object.
     intra_flight_radio_index: Optional[int]
 
+    #: Also preset the flight's frequency on channel 1 of the inter-flight radio,
+    #: for aircraft whose intra-flight radio can't transmit (the F-4E's AUX).
+    flight_on_inter_radio: bool = False
+
+    def _first_inter_channel(self) -> int:
+        if self.flight_on_inter_radio:
+            return 2
+        return (
+            2 if self.intra_flight_radio_index == self.inter_flight_radio_index else 1
+        )
+
     def assign_channels_for_flight(
         self, flight: FlightData, mission_data: MissionData
     ) -> None:
@@ -69,7 +80,9 @@ class CommonRadioChannelAllocator(RadioChannelAllocator):
         # (the JF-17 only has one set of channels, even though it can use two
         # channels simultaneously), start assigning inter-flight channels at 2.
         radio_id = self.inter_flight_radio_index
-        first_channel = 2 if self.intra_flight_radio_index == radio_id else 1
+        first_channel = self._first_inter_channel()
+        if self.flight_on_inter_radio:
+            flight.assign_channel(radio_id, 1, flight.intra_flight_channel)
         self._assign_sequential(flight, radio_id, first_channel, frequencies)
 
         # Mirror the same presets onto the second radio (COMM2) when the
@@ -164,7 +177,15 @@ class CommonRadioChannelAllocator(RadioChannelAllocator):
         if self.inter_flight_radio_index is None:
             return
         radio_id = self.inter_flight_radio_index
-        first = 2 if self.intra_flight_radio_index == radio_id else 1
+        first = self._first_inter_channel()
+        if self.flight_on_inter_radio:
+            flight.label_channel(
+                radio_id,
+                1,
+                flight.intra_flight_channel,
+                flight.custom_name or "Flight",
+                "Flight",
+            )
         last = flight.num_radio_channels(radio_id)
 
         def airfield(
@@ -278,6 +299,7 @@ class CommonRadioChannelAllocator(RadioChannelAllocator):
         return CommonRadioChannelAllocator(
             inter_flight_radio_index=cfg["inter_flight_radio_index"],
             intra_flight_radio_index=cfg["intra_flight_radio_index"],
+            flight_on_inter_radio=cfg.get("flight_on_inter_radio", False),
         )
 
     @classmethod

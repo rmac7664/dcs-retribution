@@ -388,6 +388,9 @@ RADIOS: List[Radio] = [
             ),
         ),
     ),
+    # F-4E auxiliary receiver (AUX): receive-only, 20 presets from 265.0 to
+    # 284.9 MHz. https://f4.manuals.heatblur.se/systems/nav_com/uhf.html
+    Radio("F-4E AUX", (RadioRange(MHz(265), MHz(285), kHz(100), Modulation.AM),)),
     # F-104G auxiliary set: only two channels, 242 and 244 MHz.
     Radio("TR-3", (RadioRange(MHz(242), MHz(245), MHz(2), Modulation.AM),)),
 ]

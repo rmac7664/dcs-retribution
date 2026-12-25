@@ -225,3 +225,17 @@ def test_mirror_skips_frequencies_the_second_radio_cannot_tune() -> None:
     assert s.flight.channels_for(MHz(250)) == [ChannelAssignment(2, 1)]
     for freq in (MHz(250), MHz(253), MHz(311)):
         assert all(c.radio_id == 2 for c in s.flight.channels_for(freq))
+
+
+def test_flight_frequency_also_on_comm_when_its_own_radio_cannot_transmit() -> None:
+    s = scenario()
+    # F-4E style: COMM (radio 1) for everything, the flight also on AUX (radio 2).
+    CommonRadioChannelAllocator(
+        1, 2, flight_on_inter_radio=True
+    ).assign_channels_for_flight(s.flight, s.data)
+    assert s.flight.channels_for(MHz(305)) == [
+        ChannelAssignment(2, 1),
+        ChannelAssignment(1, 1),
+    ]
+    # Inter-flight presets start after it on COMM.
+    assert s.flight.channel_for(MHz(250)) == ChannelAssignment(1, 2)
