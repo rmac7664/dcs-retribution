@@ -164,3 +164,17 @@ class FlightData:
         self.channel_labels.append(
             (ChannelAssignment(radio_id, channel_id), label, frequency, section)
         )
+
+
+def preset_tower(
+    flight: Optional[FlightData], runway: Optional[RunwayData]
+) -> Optional[RadioFrequency]:
+    """The tower frequency preset for this airfield (DCS-ATC presets), else the
+    airfield's DCS frequency, so kneeboards show what is on the radio."""
+    if runway is None:
+        return None
+    suffix = f": {runway.airfield_name}"
+    for _, label, frequency, section in getattr(flight, "channel_labels", None) or []:
+        if section.endswith(suffix) and ("Tower" in label.split("/") or label == "ATC"):
+            return frequency
+    return runway.atc

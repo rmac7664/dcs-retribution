@@ -72,6 +72,8 @@ from game.theater.theatergroundobject import (
     TheaterGroundObject,
 )
 
+from game.missiongenerator.aircraft.flightdata import preset_tower
+
 if TYPE_CHECKING:
     from game import Game
     from game.missiongenerator.aircraft.flightdata import FlightData
@@ -550,7 +552,10 @@ class AirfieldDeparturePage(_RecordingPage):
             sunset=sunset,
             runway_name=self.flight.departure.runway_name,
             runway_heading_deg=int(self.flight.departure.runway_heading.degrees),
-            atc_freq_str=self._format_freq(self.flight.departure.atc) or "No ATC",
+            atc_freq_str=self._format_freq(
+                preset_tower(self.flight, self.flight.departure)
+            )
+            or "No ATC",
             tacan_str=self._format_tacan(),
             field_elevation_m=_field_elevation_m(airport, self.game.theater.terrain),
         )
@@ -681,15 +686,15 @@ class AirfieldDeparturePage(_RecordingPage):
             return ""
         if not hasattr(freq, "mhz"):
             return str(freq)
-        # ITU radio-band conventions: VHF 30-300 MHz, UHF 300-3000 MHz.
         # Covers civil aviation (118-137 MHz), US/NATO military airband
         # (225-400 MHz), East-bloc tactical VHF (30-88 MHz) used by some
         # Russian airframes for ground/ATC comms, and the 156-174 MHz
         # range used by older eastern-bloc air-ground sets.
         mhz = freq.mhz
-        if 30.0 <= mhz < 300.0:
+        # Aviation usage: the 225-400 MHz military airband is called UHF.
+        if 30.0 <= mhz < 225.0:
             band = "VHF"
-        elif 300.0 <= mhz <= 3000.0:
+        elif 225.0 <= mhz <= 3000.0:
             band = "UHF"
         else:
             band = ""

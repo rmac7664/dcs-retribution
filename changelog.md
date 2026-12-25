@@ -128,6 +128,7 @@
 * **[UI]** Double-clicking a log entry that names a base or site moves the map to it, without zooming.
 
 ## Fixes
+* **[Kneeboard]** With DCS-ATC presets on, the airfield table and departure page show the preset tower frequency instead of the DCS one, and 225-400 MHz is labelled UHF.
 * **[Radios]** CH-47F players get ATC, AWACS and package presets on the UHF radio instead of only the FM radio, and presets are no longer copied onto a second radio that can't tune them.
 * **[Mission Generation]** Changing a default start type in the settings now applies to flights already planned this turn, not only from the next turn.
 * **[Campaigns]** Campaigns that name the Falklands theater load again after it was renamed South Atlantic.

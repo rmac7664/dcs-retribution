@@ -54,7 +54,7 @@ from game.theater import ConflictTheater, TheaterGroundObject, TheaterUnit
 from game.theater.bullseye import Bullseye
 from game.utils import Distance, UnitSystem, meters, mps, pounds
 from game.weather.weather import Weather
-from .aircraft.flightdata import FlightData
+from .aircraft.flightdata import FlightData, preset_tower
 from .briefinggenerator import CommInfo, JtacInfo, MissionInfoGenerator
 from .kneeboard_page import KneeboardPage
 from .drawingspage import DrawingsPage
@@ -601,8 +601,8 @@ class BriefingPage(KneeboardPage):
             return [row_title, "", "", "", "", ""]
 
         atc = "No ATC"
-        if runway.atc is not None:
-            atc = self.format_frequency(runway.atc)
+        if (tower := preset_tower(getattr(self, "flight", None), runway)) is not None:
+            atc = self.format_frequency(tower)
         if runway.tacan is None:
             tacan = ""
         else:
