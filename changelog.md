@@ -15,6 +15,8 @@
 * **[UI]** Flight rows in the ATO list and the flight window header show the start-up time alongside departure, ingress and landing.
 * **[Planning]** Desired weapon effects: enemy ground objects list the weapons needed to destroy them, the additional targets window compares what the strike flights carry with what the targets need, and the strike kneeboard page gains a DWE column. Figures come from `resources/weaponeering.yaml` and can be edited there.
 * **[Flight Plans]** Optional additional targets for strike packages: strike flights attack each target in order before returning, sharing their weapons between them, with escorts staying on. Set from "Additional targets" in the package window.
+* **[Payload]** AI aircraft now carry Shrikes set to Loft, so they climb and fire from 12 to 20 NM instead of flying to within 7 to 9 NM. Player aircraft keep the setting in their loadout.
+* **[Mission Generation]** AI SEAD flights keep trying to fire their anti-radiation missiles for up to five minutes, or until the package splits. Before, they could fly home without attacking if the radars were tracking another aircraft when they reached the ingress.
 * **[Payload]** At sites with several SAM types, such as SA-2 with SA-3, each aircraft's Shrikes are split between the seeker heads the site needs.
 * **[High Command]** Squadron tickets grant six aircraft or two bombers for one to three turns by request priority.
 * **[IMAC]** Make routine debug messages opt-in by category.

@@ -61,6 +61,17 @@ def test_mixed_site_splits_the_heads_on_each_aircraft() -> None:
     assert _heads(site, (1, 13)) == [MK49, MK25]
 
 
+def test_sa6_launchers_do_not_take_a_head_from_their_radar() -> None:
+    radar = (AirDefence.Kub_1S91_str, UnitClass.SEARCH_TRACK_RADAR)
+    launcher = (AirDefence.Kub_2P25_ln, UnitClass.TELAR)
+    assert _heads(_site(P19, radar, launcher, launcher)) == [MK49] * 4
+
+
+def test_a_launcher_with_its_own_radar_still_decides_the_head() -> None:
+    sa11 = (AirDefence.SA_11_Buk_LN_9A310M1, UnitClass.TELAR)
+    assert _heads(_site(P19, sa11)) == [MK49] * 4
+
+
 @pytest.mark.parametrize("point_defence", [SA8, SA13])
 def test_point_defence_does_not_take_the_head_from_the_main_sam(
     point_defence: Any,

@@ -527,6 +527,8 @@ class FlightGroupConfigurator:
         ):
             loadout = loadout.clone()
             loadout.apply_target_overrides(self.flight.package.target)
+            if not member.is_player:
+                loadout.loft_shrikes()
 
         if unit.type in GAU8_AIRCRAFT:
             ammo_type = (

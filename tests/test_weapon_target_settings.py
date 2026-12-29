@@ -70,6 +70,32 @@ def test_a_head_left_at_default_is_matched_with_the_profile_kept() -> None:
     assert settings["EAS_bypass_ctrl"] == 0
 
 
+def test_a_matched_head_drops_the_old_heads_frequency_range() -> None:
+    stored = {
+        HEAD: 1,
+        "rf_lower_limit_ctrl_Mk22Mod2": 4_800_000_000,
+        "rf_upper_limit_ctrl_Mk22Mod2": 5_200_000_000,
+    }
+    settings = _shrike().settings_for_target(stored, SA3)
+    assert settings is not None
+    limits = {key: value for key, value in settings.items() if key.startswith("rf_")}
+    assert limits == {
+        "rf_lower_limit_ctrl_Mk49Mod1": 6_000_000_000,
+        "rf_upper_limit_ctrl_Mk49Mod1": 10_000_000_000,
+    }
+
+
+def test_lofting_changes_shrikes_only() -> None:
+    shrike, bomb = _shrike(), Weapon.with_clsid("{CBU-87}")
+    loadout = Loadout("test", {1: shrike, 2: bomb, 3: shrike}, date=None)
+    loadout.pylon_settings[1] = {HEAD: 9, "EAS_bypass_ctrl": 1}
+    loadout.loft_shrikes()
+    assert loadout.pylon_settings[1]["EAS_bypass_ctrl"] == 0
+    assert loadout.pylon_settings[1][HEAD] == 9
+    assert loadout.pylon_settings[3]["EAS_bypass_ctrl"] == 0
+    assert 2 not in loadout.pylon_settings
+
+
 def test_no_target_leaves_the_stored_settings_alone() -> None:
     stored = {HEAD: 3}
     assert _shrike().settings_for_target(stored, ()) is stored
@@ -179,7 +205,7 @@ def test_generation_matches_heads_independently_of_date_and_serializes_settings(
     settings = units[0]["payload"]["pylons"][pylon.number]["settings"]
     if not player or player_overrides:
         assert settings[HEAD] == 9
-        assert settings["EAS_bypass_ctrl"] == 1
+        assert settings["EAS_bypass_ctrl"] == (1 if player else 0)  # AI lofts
     else:
         assert HEAD not in settings
     assert settings["smoke_marker"] == 1

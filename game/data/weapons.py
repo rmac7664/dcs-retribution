@@ -24,6 +24,10 @@ PydcsWeaponAssignment = tuple[int, PydcsWeapon]
 
 # Display names cover both stock stores and mod-specific rack combinations.
 # Short designations are needed where a rack omits the descriptive suffix.
+# The Shrike's "Attack Profile" setting in DCS: 0 is Loft, 1 is Direct.
+SHRIKE_ATTACK_PROFILE = "EAS_bypass_ctrl"
+SHRIKE_LOFT = 0
+
 _TRAINING_OR_NON_COMBAT = re.compile(
     r"\b(training|practice|captive|inert|dummy|smoke|smokewinder|"
     r"illumination|illum|ACMI|TCTS|CATM|TGM|Trg|BDU|LGTR|LUU|SAB|travel\s+pod)\b",
@@ -318,7 +322,30 @@ class Weapon:
             current = (stored or {}).get(key, defaults.get(key))
             if current == defaults.get(key):
                 settings.set_value(key, value)
-        return {**(stored or {}), **settings.to_dict()}
+        return self._merge_settings(stored, settings)
+
+    def lofted_settings(
+        self, stored: Optional[Dict[str, Any]]
+    ) -> Optional[Dict[str, Any]]:
+        """The pylon settings with a Shrike set to Loft; other weapons are unchanged."""
+        settings = self.create_settings(stored)
+        if settings is None or SHRIKE_ATTACK_PROFILE not in settings.list_settings():
+            return stored
+        settings.set_value(SHRIKE_ATTACK_PROFILE, SHRIKE_LOFT)
+        return self._merge_settings(stored, settings)
+
+    @staticmethod
+    def _merge_settings(
+        stored: Optional[Dict[str, Any]], settings: WeaponSettings
+    ) -> Dict[str, Any]:
+        """Stored settings updated with these, without any that no longer apply.
+
+        A Shrike's frequency range is stored per seeker head, so the range of the
+        head it had before must not stay behind.
+        """
+        known = settings.list_settings()
+        unknown = {k: v for k, v in (stored or {}).items() if k not in known}
+        return {**unknown, **settings.to_dict()}
 
     def strip_target_settings(
         self,

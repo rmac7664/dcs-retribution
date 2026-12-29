@@ -5,6 +5,8 @@ from typing import Optional
 from dcs.point import MovingPoint
 from dcs.task import (
     AttackGroup,
+    ControlledTask,
+    EngageGroup,
     Expend,
     OptAlarmState,
     OptECMUsing,
@@ -15,9 +17,13 @@ from dcs.task import (
 )
 from dcs.unittype import ShipType
 
+from game.data.radar_db import UNITS_WITH_RADAR
 from game.theater import TheaterGroundObject
 from game.utils import Distance, nautical_miles
 from .pydcswaypointbuilder import PydcsWaypointBuilder
+
+# How long an AI SEAD flight keeps looking for a shot after its ingress.
+KEEP_ENGAGING_SECONDS = 300
 
 
 class SeadIngressBuilder(PydcsWaypointBuilder):
@@ -129,6 +135,22 @@ class SeadIngressBuilder(PydcsWaypointBuilder):
                     altitude=waypoint.alt,
                 )
             )
+
+        # DCS can drop the one-time orders above when the radars are not facing the
+        # flight as it passes this point. These keep it attacking a while longer.
+        for group in target.groups:
+            miz_group = self.mission.find_group(group.group_name)
+            if miz_group is None or not any(
+                unit.alive and unit.type in UNITS_WITH_RADAR for unit in group.units
+            ):
+                continue
+            engage = EngageGroup(miz_group.id)
+            engage.params["weaponType"] = DcsWeaponType.ARM.value
+            keep_engaging = ControlledTask(engage)
+            keep_engaging.stop_if_user_flag(f"split-{id(self.package)}", True)
+            # A flight left with missiles would otherwise press in ever closer.
+            keep_engaging.stop_after_duration(KEEP_ENGAGING_SECONDS)
+            waypoint.tasks.append(keep_engaging)
 
         burn_free = OptRestrictAfterburner(False)
         waypoint.tasks.append(burn_free)

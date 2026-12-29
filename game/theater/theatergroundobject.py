@@ -378,7 +378,11 @@ class TheaterGroundObject(MissionTarget, SidcDescribable, ABC):
             except StopIteration:
                 continue
             if unit_class in TRACKING_RADAR_CLASSES:
-                guidance.append(unit)
+                # The SA-6 launcher is classed as a TELAR, but it has no radar.
+                if unit_class is not UnitClass.TELAR or getattr(
+                    unit.type, "detection_range", False
+                ):
+                    guidance.append(unit)
             elif unit_class in (UnitClass.SHORAD, UnitClass.AAA):
                 if unit.type in UNITS_WITH_RADAR:
                     point_defence.append(unit)

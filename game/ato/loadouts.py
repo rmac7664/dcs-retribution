@@ -273,6 +273,15 @@ class Loadout:
             if settings:
                 self.pylon_settings[pylon_number] = settings
 
+    def loft_shrikes(self) -> None:
+        """Set every Shrike to Loft, which makes the DCS AI climb and fire from afar."""
+        for pylon_number, weapon in self.pylons.items():
+            if weapon is None:
+                continue
+            settings = weapon.lofted_settings(self.pylon_settings.get(pylon_number))
+            if settings:
+                self.pylon_settings[pylon_number] = settings
+
     @classmethod
     def iter_for(cls, flight: Flight) -> Iterator[Loadout]:
         return cls.iter_for_aircraft(flight.unit_type)
