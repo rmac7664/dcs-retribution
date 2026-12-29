@@ -11,10 +11,9 @@ from dcs.task import (
 from game.data.weapons import WeaponType
 from game.theater import Airfield
 from .lowlevel import LowLevelAttack
-from .pydcswaypointbuilder import PydcsWaypointBuilder
 
 
-class OcaRunwayIngressBuilder(LowLevelAttack, PydcsWaypointBuilder):
+class OcaRunwayIngressBuilder(LowLevelAttack):
     def add_tasks(self, waypoint: MovingPoint) -> None:
         target = self.package.target
         waypoint.tasks.append(OptFormation.trail_open())

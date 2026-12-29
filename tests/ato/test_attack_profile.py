@@ -15,6 +15,7 @@ from game.ato.attackprofile import (
     profile_of,
 )
 from game.ato.flighttype import FlightType
+from game.transfers import Convoy
 from game.utils import feet, meters
 
 
@@ -70,11 +71,57 @@ def test_old_saves_and_odd_values_read_as_normal() -> None:
     assert profile_of(flight(profile="Loft")) is AttackProfile.NORMAL
 
 
-def test_ai_flights_fly_the_sled_instead_of_a_loft() -> None:
-    assert flown_profile(flight(profile=AttackProfile.LOFT)) is AttackProfile.SLED
+CBU = "weapons.bombs.CBU_87"
+
+
+@pytest.mark.parametrize(
+    "task, munitions, flown",
+    [
+        (FlightType.STRIKE, [CBU], AttackProfile.LOFT),
+        (FlightType.BAI, [CBU, "weapons.bombs.Mk_82"], AttackProfile.LOFT),
+        # These tasks have no toss of their own.
+        (FlightType.DEAD, [CBU], AttackProfile.SLED),
+        (FlightType.OCA_RUNWAY, [CBU], AttackProfile.SLED),
+        # Nothing to toss, or something better used another way.
+        (FlightType.STRIKE, [], AttackProfile.SLED),
+        (FlightType.STRIKE, ["weapons.bombs.GBU_12"], AttackProfile.SLED),
+        (FlightType.STRIKE, ["weapons.bombs.CBU_105"], AttackProfile.SLED),
+        (FlightType.STRIKE, ["weapons.bombs.MK_82SNAKEYE"], AttackProfile.SLED),
+        (FlightType.STRIKE, [CBU, "weapons.missiles.AGM_65D"], AttackProfile.SLED),
+    ],
+)
+def test_ai_flights_loft_free_fall_bombs_and_otherwise_fly_the_sled(
+    monkeypatch: pytest.MonkeyPatch,
+    task: FlightType,
+    munitions: list[str],
+    flown: AttackProfile,
+) -> None:
+    monkeypatch.setattr(attackprofile, "munitions_of", lambda flight: munitions)
+    ai = flight(task, AttackProfile.LOFT)
+    ai.package = SimpleNamespace(target=object())
+    ai.any_member_has_weapon_of_type = lambda weapon_type: False
+    assert flown_profile(ai) is flown
+
+
+def test_ai_flights_do_not_loft_at_moving_targets(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(attackprofile, "munitions_of", lambda flight: [CBU])
+    ai = flight(FlightType.BAI, AttackProfile.LOFT)
+    ai.package = SimpleNamespace(target=object.__new__(Convoy))
+    assert flown_profile(ai) is AttackProfile.SLED
+
+
+def test_players_and_other_profiles_are_flown_as_chosen() -> None:
     player = flight(profile=AttackProfile.LOFT, players=1)
     assert flown_profile(player) is AttackProfile.LOFT
     assert flown_profile(flight(profile=AttackProfile.POPUP)) is AttackProfile.POPUP
+
+
+def test_a_loft_saved_under_its_old_name_still_loads() -> None:
+    assert AttackProfile("Loft (player flights)") is AttackProfile.LOFT
+    with pytest.raises(ValueError):
+        AttackProfile("Lofty")
 
 
 def test_only_ai_flights_fly_higher_over_rough_or_unknown_ground() -> None:

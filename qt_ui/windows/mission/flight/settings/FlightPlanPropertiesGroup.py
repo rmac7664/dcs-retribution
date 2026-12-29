@@ -210,8 +210,10 @@ class FlightPlanPropertiesGroup(QWidget):
                 "fragments.\n"
                 "Pop-up dive: low run-in, then a climb to about 3,000 ft above the "
                 "target and a dive attack.\n"
-                "Loft: low run-in to a pull-up point, for the pilot to toss the bombs. "
-                "DCS AI cannot loft, so an AI flight flies the sled instead.\n\n"
+                "Loft: low run-in, then a pull-up to toss the bombs from about 4 NM "
+                "out. AI flights can loft on Strike and BAI against targets that do "
+                "not move, when free-fall bombs, cluster bombs included, are the only "
+                "air-to-ground weapons aboard. Otherwise they fly the sled.\n\n"
                 "The low legs are flown 300 ft above the ground. AI flights fly them "
                 "at 1,000 ft where the ground is hilly or its height could not be "
                 "checked, and keep the normal profile if the run-in crosses "
@@ -267,9 +269,10 @@ class FlightPlanPropertiesGroup(QWidget):
             text = f"Low legs flown {height:,} ft above the ground."
             if attackprofile.route_only(self.flight):
                 text += " Only the route is low: the attack on the ships is unchanged."
-            if flown != chosen.value:
+            if AttackProfile(flown) is not chosen:
                 text += (
-                    f" AI flights cannot loft, so this one flies the {flown.lower()}."
+                    " AI flights loft only free-fall bombs, on Strike and BAI against "
+                    f"targets that do not move, so this one flies the {flown.lower()}."
                 )
         self.attack_profile_note.setText(text)
         self.attack_profile_note.setVisible(bool(text))

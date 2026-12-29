@@ -16,7 +16,6 @@ from game.theater import TheaterGroundObject
 from game.ato.attackprofile import AttackSettings
 
 from .lowlevel import LowLevelAttack
-from .pydcswaypointbuilder import PydcsWaypointBuilder
 
 GPS_AIR_STORE_PATTERNS = (
     *GPS_GUIDED_BOMB_PATTERNS,
@@ -31,7 +30,7 @@ SUPPORT_STORE_TYPES = {
 }
 
 
-class DeadIngressBuilder(LowLevelAttack, PydcsWaypointBuilder):
+class DeadIngressBuilder(LowLevelAttack):
     def _uses_coordinate_tasks(self) -> bool:
         # Use the exported payload so this also sees date substitutions and racks.
         clsids = {

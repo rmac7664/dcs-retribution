@@ -6,13 +6,17 @@ from zipfile import ZipFile
 
 import pytest
 from dcs import Mission, Point, lua
-from dcs.planes import B_52H, FA_18C_hornet
+from dcs.planes import B_52H, F_16C_50, FA_18C_hornet
 from dcs.task import Expend, GroundAttack, WeaponType
 from dcs.unittype import FlyingType
 
+from game.ato import attackprofile
+from game.ato.attackprofile import AttackProfile
+from game.ato.flighttype import FlightType
 from game.missiongenerator.aircraft.waypoints.strikeingress import (
     StrikeIngressBuilder,
 )
+from game.utils import Speed, knots, nautical_miles
 
 
 def test_add_strike_tasks_handles_no_targets() -> None:
@@ -94,3 +98,138 @@ def test_miz_strike_routes_unguided_bombs_by_aircraft(
         assert [(task["id"], task["params"]["x"]) for task in unguided] == [
             (expected_task, target.position.x) for target in targets
         ]
+
+
+def _toss_builder(targets: int, max_speed: Speed = knots(1200)) -> tuple[Any, Any]:
+    mission = Mission()
+    start = Point(-320000, 630000, mission.terrain)
+    builder: Any = object.__new__(StrikeIngressBuilder)
+    builder.group = mission.flight_group_inflight(
+        mission.country("USA"),
+        "Strike",
+        F_16C_50,
+        start,
+        3000,
+        maintask=GroundAttack,
+        group_size=2,
+    )
+    target = object()
+    builder.package = SimpleNamespace(target=target, max_standoff_range=lambda: None)
+    builder.flight = SimpleNamespace(
+        flight_type=FlightType.STRIKE,
+        attack_profile=AttackProfile.LOFT,
+        is_helo=False,
+        client_count=0,
+        package=builder.package,
+        unit_type=SimpleNamespace(dcs_unit_type=F_16C_50, max_speed=max_speed),
+        flight_plan=SimpleNamespace(
+            layout=SimpleNamespace(attack_profile="Loft", low_level_height_ft=300)
+        ),
+    )
+    builder.waypoint = SimpleNamespace(
+        targets=[
+            SimpleNamespace(position=Point(-318000 + i, start.y, mission.terrain))
+            for i in range(targets)
+        ]
+    )
+    builder.register_special_ingress_points = MagicMock()
+    return builder, builder.group.add_waypoint(start, altitude=90, speed=400)
+
+
+def test_an_ai_loft_tosses_everything_at_a_lone_target(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(
+        attackprofile, "munitions_of", lambda flight: ["weapons.bombs.CBU_87"]
+    )
+    builder, ingress = _toss_builder(targets=1)
+    builder.add_tasks(ingress)
+
+    attacks = [task for task in ingress.tasks if "weaponType" in task.params]
+    [toss] = attacks
+    assert toss.Id == "TossAttack"
+    assert toss.params["attackType"] == "Toss"
+    assert toss.params["x"] == -318000
+    assert toss.params["expend"] == "All"
+    assert toss.params["groupAttack"] is True
+    assert toss.params["weaponType"] == WeaponType.Bombs.value
+    assert toss.params["speed"] == pytest.approx(knots(540).meters_per_second)
+    assert ingress.speed == pytest.approx(knots(540).meters_per_second)
+
+
+def test_an_ai_loft_drops_everything_in_one_pass_at_the_middle_target(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(
+        attackprofile, "munitions_of", lambda flight: ["weapons.bombs.CBU_87"]
+    )
+    builder, ingress = _toss_builder(targets=5, max_speed=knots(450))
+    builder.add_tasks(ingress)
+
+    attacks = [task for task in ingress.tasks if "weaponType" in task.params]
+    [toss] = attacks
+    assert toss.Id == "TossAttack"
+    assert toss.params["x"] == -317998
+    assert toss.params["expend"] == "All"
+    # A slower aircraft is not asked for more than it has.
+    assert ingress.speed == pytest.approx(knots(450).meters_per_second)
+
+
+def test_a_loft_with_guided_bombs_keeps_the_level_attack(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(
+        attackprofile, "munitions_of", lambda flight: ["weapons.bombs.GBU_12"]
+    )
+    builder, ingress = _toss_builder(targets=1)
+    builder.add_tasks(ingress)
+    attacks = [task for task in ingress.tasks if "weaponType" in task.params]
+    assert {task.Id for task in attacks} == {"Bombing"}
+
+
+@pytest.mark.parametrize(
+    "ingress_nm, players, reach, moved",
+    [
+        (45, 0, None, True),
+        (45, 0, nautical_miles(15), True),
+        (45, 0, nautical_miles(45), False),  # Launched from the ingress.
+        (45, 1, None, False),
+        (15, 0, None, False),
+    ],
+)
+def test_ai_low_level_attacks_are_ordered_close_to_the_target(
+    monkeypatch: pytest.MonkeyPatch,
+    ingress_nm: int,
+    players: int,
+    reach: Any,
+    moved: bool,
+) -> None:
+    monkeypatch.setattr(
+        attackprofile, "munitions_of", lambda flight: ["weapons.bombs.CBU_87"]
+    )
+    builder, _ = _toss_builder(targets=1)
+    builder.flight.client_count = players
+    builder.package.max_standoff_range = lambda: reach
+    target = builder.waypoint.targets[0].position
+    ingress = builder.group.add_waypoint(
+        target.point_from_heading(90, nautical_miles(ingress_nm).meters),
+        altitude=90,
+        speed=400,
+    )
+    ingress.alt_type = "RADIO"
+    builder.add_tasks(ingress)
+    ordered = list(ingress.tasks)
+    speed = ingress.speed
+
+    builder.move_attack_order(ingress)
+
+    last = builder.group.points[-1]
+    assert (last is not ingress) is moved
+    assert last.tasks == ordered
+    if moved:
+        assert ingress.tasks == []
+        assert target.distance_to_point(last.position) == pytest.approx(20 * 1852)
+        assert target.heading_between_point(last.position) == pytest.approx(90)
+        assert (last.alt, last.alt_type) == (90, "RADIO")
+        assert last.speed == pytest.approx(speed)
+        assert not last.ETA_locked

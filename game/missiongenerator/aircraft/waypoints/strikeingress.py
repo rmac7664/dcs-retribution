@@ -1,4 +1,5 @@
 import copy
+import math
 from collections.abc import Sequence
 from typing import Any, Union
 
@@ -9,14 +10,13 @@ from dcs.task import Bombing, Expend, OptFormation, WeaponType, CarpetBombing
 
 from game.theater.theatergroundobject import MotorpoolGroundObject
 from game.utils import mach, meters
-from .lowlevel import LowLevelAttack
-from .pydcswaypointbuilder import PydcsWaypointBuilder
+from .lowlevel import LowLevelAttack, TossAttack
 
 MIN_CARPET_LENGTH = 500.0
 MAX_CARPET_LENGTH = 3000.0
 
 
-class StrikeIngressBuilder(LowLevelAttack, PydcsWaypointBuilder):
+class StrikeIngressBuilder(LowLevelAttack):
     _special_wpts_injected: bool = False
 
     def add_tasks(self, waypoint: MovingPoint) -> None:
@@ -26,6 +26,12 @@ class StrikeIngressBuilder(LowLevelAttack, PydcsWaypointBuilder):
         ):
             self.add_moab_task(waypoint)
             self.register_special_ingress_points()
+            return
+
+        if self.tosses:
+            self.add_toss_tasks(waypoint)
+            if not self.is_follow_on:
+                self.register_special_ingress_points()
             return
 
         bomber = self.group.units[0].unit_type in [B_17G, Tu_22M3]
@@ -158,6 +164,24 @@ class StrikeIngressBuilder(LowLevelAttack, PydcsWaypointBuilder):
             )
         self.apply_low_level(bombing, self.low_level_attack(center))
         waypoint.tasks.append(bombing)
+
+    def add_toss_tasks(self, waypoint: MovingPoint) -> None:
+        """Toss the bombs at the target nearest the middle of the set, in one pass."""
+        targets = self.waypoint.targets
+        if isinstance(self.package.target, MotorpoolGroundObject):
+            targets = self.package.target.strike_targets
+        if not targets:
+            return
+        x = sum(target.position.x for target in targets) / len(targets)
+        y = sum(target.position.y for target in targets) / len(targets)
+        aim = min(
+            (target.position for target in targets),
+            key=lambda position: math.hypot(position.x - x, position.y - y),
+        )
+        waypoint.tasks.append(OptFormation.trail_open())
+        waypoint.tasks.append(TossAttack(aim, self.share_of_payload(), self.toss_speed))
+        waypoint.tasks.append(OptFormation.finger_four_open())
+        waypoint.speed = self.toss_speed.meters_per_second
 
     def add_strike_tasks(
         self, waypoint: MovingPoint, weapon_type: WeaponType = WeaponType.Auto

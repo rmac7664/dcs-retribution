@@ -29,7 +29,9 @@ from game.missiongenerator.aircraft.waypoints.armedreconingress import (
     ArmedReconIngressBuilder,
 )
 from game.missiongenerator.aircraft.waypoints.baiingress import BaiIngressBuilder
+from game.missiongenerator.aircraft.waypoints.lowlevel import TossAttack
 from game.missiongenerator.aircraft.waypoints.strikeingress import StrikeIngressBuilder
+from game.utils import knots
 from game.missiongenerator.motorpoolpopulator import MotorpoolPopulator
 from game.theater import NavalControlPoint, TheaterGroundObject
 from game.theater.controlpoint import ControlPoint
@@ -346,3 +348,33 @@ def test_armed_recon_motorpool_radius_is_stable_when_empty() -> None:
     params = _motorpool_zone_task(waypoint).params["task"]["params"]
     assert params["zoneRadius"] == _FULL_GRID_RADIUS_M
     assert (params["x"], params["y"]) == (target.position.x, target.position.y)
+
+
+def test_an_ai_loft_bai_tosses_everything_at_the_largest_group(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(BaiIngressBuilder, "tosses", True)
+    monkeypatch.setattr(BaiIngressBuilder, "toss_speed", knots(540))
+    target = _motorpool_target([])
+    target.groups = [
+        cast(Any, SimpleNamespace(group_name=name)) for name in ("PD", "SAM", "Gone")
+    ]
+    found = {
+        "PD": SimpleNamespace(
+            units=[1], position=Point(1, 1, target.position._terrain)
+        ),
+        "SAM": SimpleNamespace(units=[1, 2], position=target.position),
+    }
+    builder, waypoint = _motorpool_ingress_builder(BaiIngressBuilder, target)
+    builder.mission.find_group.side_effect = found.get
+
+    cast(Any, builder).add_tasks(waypoint)
+
+    [toss] = [task for task in waypoint.tasks if isinstance(task, TossAttack)]
+    assert (toss.params["x"], toss.params["y"]) == (
+        target.position.x,
+        target.position.y,
+    )
+    assert toss.params["expend"] == "All"
+    assert toss.params["groupAttack"] is True
+    assert not [task for task in waypoint.tasks if isinstance(task, AttackGroup)]

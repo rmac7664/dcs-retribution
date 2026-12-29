@@ -6,8 +6,9 @@ the last leg low, under the radar, and then attack in one of three ways:
 * Low-level sled: stay low and release in level flight. Best with retarded or
   guided bombs; with slick bombs the AI climbs to a safe release height first.
 * Pop-up dive: run in low, climb near the target and dive-bomb it.
-* Loft: run in low, pull up and toss the bombs from several miles out. DCS AI cannot
-  loft, so this is for player flights; an AI flight given it flies the sled.
+* Loft: run in low, pull up and toss the bombs from several miles out. An AI flight
+  does this with DCS's Toss Attack task, on Strike and BAI against things that do not
+  move, and only with free-fall bombs; otherwise it flies the sled.
 
 The profile is set per flight. Keeping the AI off the ground is the main concern:
 the low legs are given as a height above the ground (DCS's "RADIO" altitude), which
@@ -18,6 +19,7 @@ elevation, never below a floor.
 
 from __future__ import annotations
 
+import logging
 import math
 from dataclasses import dataclass
 from enum import Enum
@@ -36,16 +38,16 @@ class AttackProfile(Enum):
     NORMAL = "Normal"
     SLED = "Low-level sled"
     POPUP = "Pop-up dive"
-    LOFT = "Loft (player flights)"
+    LOFT = "Loft"
+
+    @classmethod
+    def _missing_(cls, value: object) -> Optional[AttackProfile]:
+        # What the loft was called, and saved as, before AI flights could fly it.
+        return cls.LOFT if value == "Loft (player flights)" else None
 
     @property
     def low_level(self) -> bool:
         return self is not AttackProfile.NORMAL
-
-    @property
-    def short_name(self) -> str:
-        """The name without the note on who can fly it."""
-        return self.value.split(" (")[0]
 
 
 #: The bombing tasks that can fly a low-level attack. Not CAS or armed recon, which
@@ -65,6 +67,21 @@ SUPPORTED_TASKS = frozenset(
 #: anti-ship missiles fly their own profile, and a defended ship is no target for
 #: a low bombing pass.
 ROUTE_ONLY_TASKS = frozenset({FlightType.ANTISHIP})
+
+#: Tasks where an AI flight can toss its bombs. The others need a DCS task of their
+#: own that has no toss.
+TOSS_TASKS = frozenset({FlightType.STRIKE, FlightType.BAI})
+
+#: How the AI flies a toss: the speed it runs in at, when the jet is fast enough, and
+#: the climb angle it releases in. Flown in DCS 2.9.34 with CBU-87s on the F-16 and
+#: F-4E: they let go about 4 NM out.
+TOSS_SPEED = knots(540)
+TOSS_ANGLE_DEG = 35
+
+#: How far from the target AI flights get a low-level attack order. The ingress can
+#: be 45 NM out. In a DCS 2.9.34 test, five of eight pairs ordered from there turned
+#: for home without attacking; all eight ordered from 20 NM or closer attacked.
+ATTACK_ORDER_DISTANCE = nautical_miles(20)
 
 #: The low-level height. AI flights only use it over flat or gently rolling ground.
 LOW_HEIGHT = feet(300)
@@ -140,14 +157,63 @@ def profile_of(flight: Flight) -> AttackProfile:
 def flown_profile(flight: Flight) -> AttackProfile:
     """The profile the flight will actually fly.
 
-    The AI cannot loft, so an AI flight set to loft flies the sled instead.
+    An AI flight set to loft flies the sled when it cannot toss its bombs.
     """
     profile = profile_of(flight)
     if profile.low_level and carries_arms(flight):
         return AttackProfile.NORMAL
-    if profile is AttackProfile.LOFT and flight.client_count == 0:
+    if (
+        profile is AttackProfile.LOFT
+        and flight.client_count == 0
+        and not ai_can_toss(flight)
+    ):
         return AttackProfile.SLED
     return profile
+
+
+def munitions_of(flight: Flight) -> list[str]:
+    """The air-to-ground munitions the flight carries, by DCS name."""
+    from game import weaponeering
+
+    try:
+        return list(
+            weaponeering.carried(
+                [member.loadout for member in flight.iter_members()],
+                weaponeering.catalog_for(flight.coalition.game),
+            )
+        )
+    except Exception:
+        logging.exception("Could not list the munitions of %s", flight)
+        return []
+
+
+def ai_can_toss(flight: Flight) -> bool:
+    """Whether an AI flight can fly DCS's Toss Attack on its target.
+
+    Only at a fixed point, and only when free-fall bombs are all it has for the
+    attack: guided and retarded bombs are not made to be tossed, and a flight with
+    missiles is better off using them.
+    """
+    if flight.flight_type not in TOSS_TASKS:
+        return False
+    from game.transfers import MultiGroupTransport
+
+    if isinstance(flight.package.target, MultiGroupTransport):
+        return False
+    munitions = munitions_of(flight)
+    return bool(munitions) and all(_can_be_tossed(m) for m in munitions)
+
+
+def _can_be_tossed(munition: str) -> bool:
+    from game.weaponeering import weapon_kind
+
+    kind = weapon_kind(munition)
+    return (
+        munition.startswith("weapons.bombs.")
+        and kind is not None
+        and not kind.guided
+        and not is_retarded_or_guided(munition)
+    )
 
 
 def carries_arms(flight: Flight) -> bool:
@@ -335,7 +401,7 @@ def briefing_lines(layout: object, route_numbers: Iterable[int] = ()) -> list[st
         label = "STPT" if len(numbers) == 1 else "STPTs"
         point = f" ({label} {', '.join(str(n) for n in numbers)})"
     lines = [
-        f"{profile.short_name.upper()}: {height_ft:,} ft AGL from the descent point "
+        f"{profile.value.upper()}: {height_ft:,} ft AGL from the descent point "
         f"({LOW_RUN_IN.nautical_miles:.0f} NM before the ingress) to the climb point "
         f"({LOW_EGRESS.nautical_miles:.0f} NM past the last target)."
     ]
