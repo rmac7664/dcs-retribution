@@ -6,8 +6,8 @@ clsids:
   - "{LAU118_AGM_45A}"
   - "{LAU_34_AGM_45A}"
   - "{LAU_34_AGM_45A_SWA}"
-# Overrides, note: overrides are prioritized from top to bottom. The first rule
-# naming any radar at the target wins; a target no rule names gets the fallback.
+# Seeker head for each radar; a radar no rule names gets the fallback. At a site that
+# needs several heads, each aircraft's missiles are split between them in this order.
 target_overrides:
   - unit_ids:
       - "snr s-125 tr" # SA-3 S-125 Low Blow TR

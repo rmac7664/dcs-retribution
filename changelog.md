@@ -15,6 +15,7 @@
 * **[UI]** Flight rows in the ATO list and the flight window header show the start-up time alongside departure, ingress and landing.
 * **[Planning]** Desired weapon effects: enemy ground objects list the weapons needed to destroy them, the additional targets window compares what the strike flights carry with what the targets need, and the strike kneeboard page gains a DWE column. Figures come from `resources/weaponeering.yaml` and can be edited there.
 * **[Flight Plans]** Optional additional targets for strike packages: strike flights attack each target in order before returning, sharing their weapons between them, with escorts staying on. Set from "Additional targets" in the package window.
+* **[Payload]** At sites with several SAM types, such as SA-2 with SA-3, each aircraft's Shrikes are split between the seeker heads the site needs.
 * **[High Command]** Squadron tickets grant six aircraft or two bombers for one to three turns by request priority.
 * **[IMAC]** Make routine debug messages opt-in by category.
 * **[Pilots]** Add an opt-in setting to show pilot names in the Latin alphabet in Escalation and DCS.
@@ -159,6 +160,7 @@
 * **[UI]** Exclude sold aircraft from squadron counts, totals and sorting immediately.
 * **[Squadrons]** Allow empty relocations from damaged runways after selling all aircraft, including when reloading a campaign.
 * **[Payload]** Match Shrike seekers independently of date restrictions, preserve manual weapon settings and correct AGM-45/78 head tables (adapted from RetLab #1366).
+* **[Payload]** Shrike seeker matching ignores destroyed radars and puts the site's main guidance radars ahead of its point defense and search radars.
 * **[UI]** Show the campaign outcome after accepting mission results and use the correct text for defeats.
 * **[Performance]** Accelerate ground-unit placement with prepared and indexed land/sea geometry queries.
 * **[UI]** Guard stale flight selections when mission results replace the ATO.

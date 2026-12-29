@@ -9,7 +9,12 @@ from dcs.mapping import Point
 from shapely.geometry import Point as ShapelyPoint
 
 from game.config import IADS_REPAIR_COST, REWARDS
-from game.data.units import SEAD_TARGET_UNIT_CLASSES, UnitClass
+from game.data.radar_db import UNITS_WITH_RADAR
+from game.data.units import (
+    SEAD_TARGET_UNIT_CLASSES,
+    TRACKING_RADAR_CLASSES,
+    UnitClass,
+)
 from game.ground_forces.ai_ground_planner import reserve_armor_for
 from game.sidc import (
     Entity,
@@ -355,6 +360,35 @@ class TheaterGroundObject(MissionTarget, SidcDescribable, ABC):
             if unit_class is None or unit_class in SEAD_TARGET_UNIT_CLASSES:
                 emitters.append(unit)
         return emitters or self.strike_targets
+
+    @property
+    def seeker_targets(self) -> list[TheaterUnit]:
+        """The live units that decide the seeker head of an anti-radiation missile.
+
+        Radars that guide the site's main SAMs come first, then radar-equipped point
+        defence, then search radars. Only the first of these with a live unit counts.
+        A site with none of them returns every live unit.
+        """
+        guidance = []
+        point_defence = []
+        search = []
+        for unit in self.strike_targets:
+            try:
+                unit_class = unit.unit_type.unit_class if unit.unit_type else None
+            except StopIteration:
+                continue
+            if unit_class in TRACKING_RADAR_CLASSES:
+                guidance.append(unit)
+            elif unit_class in (UnitClass.SHORAD, UnitClass.AAA):
+                if unit.type in UNITS_WITH_RADAR:
+                    point_defence.append(unit)
+            elif unit_class in (
+                UnitClass.SEARCH_RADAR,
+                UnitClass.EARLY_WARNING_RADAR,
+                UnitClass.SPECIALIZED_RADAR,
+            ):
+                search.append(unit)
+        return guidance or point_defence or search or self.strike_targets
 
     @property
     def mark_locations(self) -> Iterator[Point]:

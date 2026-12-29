@@ -108,7 +108,7 @@ class QPylonEditor(QWidget):
             not self.flight_member.is_player
             or self.game.settings.apply_target_overrides_to_loadouts
         ):
-            targets = Loadout.target_unit_ids(self.flight.package.target)
+            targets = self.targets_for_pylon(weapon)
             current_settings = weapon.settings_for_target(current_settings, targets)
 
         dialog = QWeaponSettingsDialog(weapon, current_settings, self)
@@ -123,6 +123,20 @@ class QPylonEditor(QWidget):
             logging.info(
                 f"Updated settings for pylon {self.pylon.number}: {settings_dict}"
             )
+
+    def targets_for_pylon(self, weapon: Weapon) -> tuple[str, ...]:
+        """The target units this pylon's weapon is matched to in the mission."""
+        loadout = self.flight_member.loadout
+        if self.game.settings.restrict_weapons_by_date:
+            loadout = loadout.degrade_for_date(
+                self.flight.unit_type,
+                self.game.date,
+                self.flight.squadron.coalition.faction,
+            )
+        return Loadout.split_targets_by_pylon(
+            {**loadout.pylons, self.pylon.number: weapon},
+            Loadout.target_unit_ids(self.flight.package.target),
+        )[self.pylon.number]
 
     #: Emitted after a store is put on this pylon or taken off it. The fuel figure
     #: has to follow: a drop tank is a third of what a strike loadout carries.

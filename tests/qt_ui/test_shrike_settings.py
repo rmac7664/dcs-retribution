@@ -81,3 +81,35 @@ def test_editor_preserves_automatic_and_manual_heads(
         assert loadout.pylon_settings[1]["smoke_marker"] == 1
         assert loadout.pylon_settings[1]["mod_setting"] == 42
     editor.close()
+
+
+def test_editor_shows_the_head_of_its_own_pylon_at_a_mixed_site(
+    qt_app: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    module = importlib.import_module(
+        "qt_ui.windows.mission.flight.payload.QPylonEditor"
+    )
+    weapon = Weapon.with_clsid("{LAU_34_AGM_45A}")
+    assert weapon is not None
+    pilot: Any = SimpleNamespace(player=True)
+    member = FlightMember(pilot, Loadout("Shrike", {1: weapon, 13: weapon}, None))
+    flight: Any = SimpleNamespace(
+        unit_type=SimpleNamespace(dcs_unit_type=F_4E_45MC),
+        package=SimpleNamespace(target=object()),
+    )
+    game: Any = SimpleNamespace(
+        settings=SimpleNamespace(
+            restrict_weapons_by_date=False, apply_target_overrides_to_loadouts=True
+        )
+    )
+    monkeypatch.setattr(
+        Loadout, "target_unit_ids", staticmethod(lambda _t: ("SNR_75V", "snr s-125 tr"))
+    )
+    heads = {}
+    for number in (1, 13):
+        editor = module.QPylonEditor(game, flight, member, Pylon(number, {weapon}))
+        settings = weapon.settings_for_target(None, editor.targets_for_pylon(weapon))
+        assert settings is not None
+        heads[number] = settings["NFP_rfgu_type"]
+        editor.close()
+    assert heads == {1: 9, 13: 5}

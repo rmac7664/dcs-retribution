@@ -4,7 +4,7 @@ import copy
 import datetime
 import json
 import logging
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import Iterator, Optional, TYPE_CHECKING, Type, Dict, Any
 
@@ -263,11 +263,12 @@ class Loadout:
         targets = self.target_unit_ids(target)
         if not targets:
             return
+        pylon_targets = self.split_targets_by_pylon(self.pylons, targets)
         for pylon_number, weapon in self.pylons.items():
             if weapon is None:
                 continue
             settings = weapon.settings_for_target(
-                self.pylon_settings.get(pylon_number), targets
+                self.pylon_settings.get(pylon_number), pylon_targets[pylon_number]
             )
             if settings:
                 self.pylon_settings[pylon_number] = settings
@@ -464,7 +465,10 @@ class Loadout:
 
     @staticmethod
     def target_unit_ids(target: Optional[MissionTarget]) -> tuple[str, ...]:
-        """The DCS unit type ids at a target, for weapon target overrides."""
+        """The DCS unit type ids at a target, for weapon target overrides.
+
+        At a ground object, only the live units that decide the seeker head count.
+        """
         from game.theater import TheaterGroundObject
         from game.transfers import Convoy
 
@@ -475,10 +479,30 @@ class Loadout:
                 if unit.dcs_unit_type and unit.dcs_unit_type.id:
                     targets += (unit.dcs_unit_type.id,)
         elif isinstance(target, TheaterGroundObject):
-            for unit in target.units:
+            for unit in target.seeker_targets:
                 if unit.type and unit.type.id:
                     targets += (unit.type.id,)
         return targets
+
+    @staticmethod
+    def split_targets_by_pylon(
+        pylons: Mapping[int, Optional[Weapon]], targets: tuple[str, ...]
+    ) -> Dict[int, tuple[str, ...]]:
+        """Share the targets among the pylons whose weapon is set up per target.
+
+        When no single setting suits every target, those pylons take turns in station
+        order, so each aircraft carries something for each kind of target.
+        """
+        result: Dict[int, tuple[str, ...]] = {}
+        turn = 0
+        for number, weapon in sorted(pylons.items()):
+            groups = weapon.split_targets(targets) if weapon is not None else []
+            if groups:
+                result[number] = groups[turn % len(groups)]
+                turn += 1
+            else:
+                result[number] = targets
+        return result
 
     @classmethod
     def adjust_payload_for_target(cls, payload: Any, target: MissionTarget) -> Any:
@@ -501,6 +525,14 @@ class Loadout:
 
         adjusted_payload = copy.deepcopy(payload)
 
+        pylon_targets = cls.split_targets_by_pylon(
+            {
+                number: Weapon.with_clsid(data["clsid"]) if data.get("clsid") else None
+                for number, data in adjusted_payload
+            },
+            targets,
+        )
+
         # payload is a list of (pylon_number, pylon_data) tuples
         for pylon_number, pylon_data in adjusted_payload:
             clsid = pylon_data.get("clsid")
@@ -511,7 +543,9 @@ class Loadout:
             if weapon is None:
                 continue
 
-            settings = weapon.settings_for_target(pylon_data.get("settings"), targets)
+            settings = weapon.settings_for_target(
+                pylon_data.get("settings"), pylon_targets[pylon_number]
+            )
             if settings:
                 pylon_data["settings"] = settings
 

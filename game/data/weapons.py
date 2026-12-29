@@ -271,6 +271,33 @@ class Weapon:
             return dict(getattr(self.weapon_group, "target_overrides_fallback", {}))
         return {}
 
+    def split_targets(self, targets: tuple[str, ...]) -> list[tuple[str, ...]]:
+        """Group target unit ids by the settings this weapon would take for them.
+
+        More than one group means that no single setting suits every target. Groups
+        follow the order of the override rules, with unlisted targets last.
+        """
+        rules = self.weapon_group.target_overrides
+        if not rules:
+            return []
+        ordered = sorted(
+            dict.fromkeys(targets),
+            key=lambda target: next(
+                (i for i, rule in enumerate(rules) if target in rule["unit_ids"]),
+                len(rules),
+            ),
+        )
+        groups: list[tuple[Dict[str, Any], list[str]]] = []
+        for target in ordered:
+            settings = self.get_target_overrides((target,))
+            for group_settings, members in groups:
+                if group_settings == settings:
+                    members.append(target)
+                    break
+            else:
+                groups.append((settings, [target]))
+        return [tuple(members) for _, members in groups]
+
     def settings_for_target(
         self, stored: Optional[Dict[str, Any]], targets: tuple[Any, ...]
     ) -> Optional[Dict[str, Any]]:
