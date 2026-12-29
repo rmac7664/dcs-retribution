@@ -69,6 +69,21 @@ FireAtPoint well ahead of the nearest visible enemy aircraft (players and AI) wi
 random spread. Log lines start with `FlakSpread|`. Not yet tested in DCS: if the
 guns stay silent, FireAtPoint at altitude is the first suspect.
 
+## Low-level attacks and AI lofting
+
+Flown in DCS 2.9.34 with F-16s and F-4Es (Shrikes with the F-4E only):
+
+- AI flights set to Loft use DCS's `TossAttack` task (`waypoints/lowlevel.py`), one
+  pass per flight. Rules of engagement set to weapons free turn the toss into a level
+  drop, and `TossAttack` never fires Shrikes.
+- The AI often skips an attack ordered from 45 NM out, so low-level flights get the
+  order 20 NM from the target.
+- The AI lofts a Shrike when the missile's own `EAS_bypass_ctrl` setting is 0 (1 is
+  Direct). Each seeker head also needs its own frequency limits.
+- One-time SEAD orders are dropped if the radars are tracking another aircraft, so
+  `seadingress.py` adds an `EngageGroup` order that lasts five minutes. That limit is
+  not yet tested in DCS.
+
 ## DCS Terrain map
 
 A planning-map base layer drawn from DCS's own terrain (added 2026-12), so points
