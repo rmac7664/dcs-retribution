@@ -99,7 +99,7 @@ if TYPE_CHECKING:
     from game.transfers import PendingTransfers
     from .conflicttheater import ConflictTheater
 
-FREE_FRONTLINE_UNIT_SUPPLY: int = 15
+FREE_FRONTLINE_UNIT_SUPPLY: int = 30
 AMMO_DEPOT_FRONTLINE_UNIT_CONTRIBUTION: int = 12
 TRIGGER_RADIUS_CAPTURE = 3000
 

@@ -717,12 +717,22 @@ class FiguresStrip(QWidget):
 
     def deployable_limit_explained(self) -> str:
         """Why the limit is what it is, which is not derivable from the number."""
-        text = (
-            f"{self.cp.frontline_unit_count_limit} deployable = "
-            f"{FREE_FRONTLINE_UNIT_SUPPLY} for the base + "
-            f"{AMMO_DEPOT_FRONTLINE_UNIT_CONTRIBUTION} for each of its "
-            f"{self.cp.total_ammo_depots_count} ammo depots."
+        limit = self.cp.frontline_unit_count_limit
+        alive = self.cp.active_ammo_depots_count
+        depots = f"{alive} live ammo depot{'' if alive == 1 else 's'}"
+        supplied = (
+            FREE_FRONTLINE_UNIT_SUPPLY + AMMO_DEPOT_FRONTLINE_UNIT_CONTRIBUTION * alive
         )
+        if supplied > limit:
+            text = (
+                f"{limit} deployable, limited by your settings. The base and its "
+                f"{depots} would otherwise supply {supplied}."
+            )
+        else:
+            text = (
+                f"{limit} deployable = {FREE_FRONTLINE_UNIT_SUPPLY} for the base + "
+                f"{AMMO_DEPOT_FRONTLINE_UNIT_CONTRIBUTION} for each of its {depots}."
+            )
         if self.cp.has_active_frontline:
             reserve = max(
                 self.cp.base.total_armor - self.cp.frontline_unit_count_limit, 0

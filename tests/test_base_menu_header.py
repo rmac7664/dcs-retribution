@@ -36,7 +36,7 @@ def _cp(
     factory: bool = False,
     has_runway: bool = True,
     helipads: int = 0,
-    limit: int = 15,
+    limit: int = 30,
 ) -> Any:
     alive, total = depots
     return SimpleNamespace(
@@ -51,7 +51,7 @@ def _cp(
         total_ammo_depots_count=total,
         has_factory=factory,
         frontline_unit_count_limit=limit,
-        front_line_capacity_with=lambda count: min(60, 15 + 12 * count),
+        front_line_capacity_with=lambda count: min(60, 30 + 12 * count),
         total_aircraft_parking=lambda _parking_type: helipads,
     )
 
@@ -157,24 +157,46 @@ def test_a_dead_factory_is_not_producing(qt_app: Any) -> None:
 
 def test_the_depots_pill_explains_the_limit_it_sets(qt_app: Any) -> None:
     """The figure means nothing without the arithmetic: each depot is twelve units."""
-    tooltip = _tooltip(_cp(depots=(2, 2), limit=39), "Ammo depots")
-    assert "39 units can be deployed to the front from here" in tooltip
+    tooltip = _tooltip(_cp(depots=(2, 2), limit=54), "Ammo depots")
+    assert "54 units can be deployed to the front from here" in tooltip
     assert "12 for each of its 2 live depots" in tooltip
 
 
 def test_a_limit_the_campaign_caps_says_that_rather_than_an_arithmetic_that_is_wrong(
     qt_app: Any,
 ) -> None:
-    """Reciting "15 plus 12 each" against a capped figure quotes a sum that does not
+    """Reciting "30 plus 12 each" against a capped figure quotes a sum that does not
     equal the number beside it, which reads as a bug in the window."""
     tooltip = _tooltip(_cp(depots=(5, 5), limit=60), "Ammo depots")
     assert "the campaign's own ceiling" in tooltip
-    assert "would otherwise supply 75, so another depot would buy nothing" in tooltip
+    assert "would otherwise supply 90, so another depot would buy nothing" in tooltip
 
 
 def test_a_broken_depot_says_what_repairing_it_would_buy(qt_app: Any) -> None:
-    tooltip = _tooltip(_cp(depots=(1, 2), limit=27), "Ammo depots")
-    assert "Repairing the other 1 would take that to 39" in tooltip
+    tooltip = _tooltip(_cp(depots=(1, 2), limit=42), "Ammo depots")
+    assert "Repairing the other 1 would take that to 54" in tooltip
+
+
+@pytest.mark.parametrize(
+    "depots, limit, expected",
+    [
+        ((0, 0), 30, "30 deployable = 30 for the base + 12 for each of its 0 live"),
+        ((1, 2), 42, "42 deployable = 30 for the base + 12 for each of its 1 live"),
+        ((3, 3), 60, "60 deployable, limited by your settings."),
+    ],
+)
+def test_the_ground_units_tooltip_matches_the_limit(
+    qt_app: Any, depots: tuple[int, int], limit: int, expected: str
+) -> None:
+    from qt_ui.windows.basemenu.header import FiguresStrip
+
+    strip = cast(Any, FiguresStrip.__new__(FiguresStrip))
+    strip.cp = _cp(depots=depots, limit=limit)
+    strip.cp.has_active_frontline = False
+    text = FiguresStrip.deployable_limit_explained(strip)
+    assert text.startswith(expected)
+    if limit == 60:
+        assert "would otherwise supply 66" in text
 
 
 def test_the_factory_pill_says_where_the_units_come_from(qt_app: Any) -> None:

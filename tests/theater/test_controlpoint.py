@@ -392,3 +392,18 @@ def test_motorpools_inside_capture_zone_empty_when_all_outside() -> None:
         Point(0.0, 0.0, terrain), [("Far", Point(4000.0, 0.0, terrain))]
     )
     assert motorpools_inside_capture_zone([cp]) == []
+
+
+@pytest.mark.parametrize("side", [Player.BLUE, Player.RED])
+@pytest.mark.parametrize(
+    "ammo_depots, max_supply, expected",
+    [(0, 60, 30), (1, 60, 42), (2, 60, 54), (3, 60, 60), (0, 20, 20)],
+)
+def test_front_line_capacity(
+    side: Player, ammo_depots: int, max_supply: int, expected: int
+) -> None:
+    """30 free units plus 12 per ammo depot, capped by the performance setting."""
+    fob = Fob(name="test", at=None, theater=None, starts_blue=side)  # type: ignore
+    settings = SimpleNamespace(perf_frontline_units_max_supply=max_supply)
+    fob._coalition = cast(Any, SimpleNamespace(game=SimpleNamespace(settings=settings)))
+    assert fob.front_line_capacity_with(ammo_depots) == expected

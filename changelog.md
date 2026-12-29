@@ -1,6 +1,7 @@
 ﻿# Escalation v1.0.0
 
 ## Features/Improvements
+* **[Campaign]** Front-line bases can deploy 30 ground units without ammo depots, up from 15, for both sides. The maximum units per front line setting still applies.
 * **[UI]** New DCS Terrain base map for the planning map, built from DCS's own terrain with the tools in tools/terrainmap.
 * **[Plugins]** New Inaccurate AAA plugin (on by default): unguided AAA sites fire a barrage ahead of enemy aircraft instead of aiming straight at them.
 * **[Mission Generation]** Player F-14s get FP/IP/ST/DP/HA navigation points and player F-4Es get waypoint types (IP, TGT, VIP ...) in waypoint names, with a Nav points tab to change them.
@@ -128,6 +129,7 @@
 * **[UI]** Double-clicking a log entry that names a base or site moves the map to it, without zooming.
 
 ## Fixes
+* **[UI]** The base window's Ground units tooltip counts only live ammo depots and says when the settings limit the number of deployable units.
 * **[Kneeboard]** With DCS-ATC presets on, the airfield table and departure page show the preset tower frequency instead of the DCS one, and 225-400 MHz is labelled UHF.
 * **[Radios]** F-4E flights get a frequency the AUX receiver can tune (265.0-284.9 MHz), preset on both AUX and COMM channel 1 so the pilot can transmit on it; only presets in that band are copied onto AUX.
 * **[Radios]** F-15E radio 1 is treated as the UHF-only AN/ARC-164 and radio 2 as the V/UHF AN/ARC-210, so VHF DCS-ATC stations are preset on radio 2.
