@@ -11,8 +11,8 @@ the last leg low, under the radar, and then attack in one of three ways:
 
 The profile is set per flight. Keeping the AI off the ground is the main concern:
 the low legs are given as a height above the ground (DCS's "RADIO" altitude), which
-the AI follows over hills; the height is raised where the terrain is rough or its
-height is unknown; and every release altitude is set above the target's own ground
+the AI follows over hills; for AI flights the height is raised where the terrain is
+rough or its height is unknown; and every release altitude is set above the target's own ground
 elevation, never below a floor.
 """
 
@@ -66,11 +66,16 @@ SUPPORTED_TASKS = frozenset(
 #: a low bombing pass.
 ROUTE_ONLY_TASKS = frozenset({FlightType.ANTISHIP})
 
-#: The low-level height over flat or gently rolling ground.
-LOW_HEIGHT = feet(500)
+#: The low-level height. AI flights only use it over flat or gently rolling ground.
+LOW_HEIGHT = feet(300)
 
-#: The low-level height over hills, or wherever the ground height is unknown.
+#: The low-level height for AI flights over hills, or wherever the ground height is
+#: unknown.
 ROUGH_HEIGHT = feet(1000)
+
+#: The AI never releases bombs lower than this above the target, however low the
+#: run-in is.
+MIN_RELEASE_HEIGHT = feet(500)
 
 #: Ground that rises and falls more than this along the run-in counts as rough.
 ROUGH_RELIEF = meters(250)
@@ -221,9 +226,9 @@ def terrain_along(legs: Iterable[tuple[Point, Point]]) -> Terrain:
     return Terrain(meters(max(heights) - min(heights)))
 
 
-def low_height(terrain: Terrain) -> Distance:
+def low_height(terrain: Terrain, has_players: bool) -> Distance:
     """How high above the ground to fly the low legs."""
-    return ROUGH_HEIGHT if terrain.rough else LOW_HEIGHT
+    return ROUGH_HEIGHT if terrain.rough and not has_players else LOW_HEIGHT
 
 
 def release_altitude_m(target: Point, height: Distance) -> Optional[float]:
@@ -297,13 +302,13 @@ def attack_settings(
     """Release altitude and attack type for one target, or None for a normal attack.
 
     The altitude is always measured from the target's own ground, never below the
-    low-level height, and higher for slick bombs whose fragments would reach a
+    low-level height or MIN_RELEASE_HEIGHT, and higher for slick bombs whose fragments would reach a
     low-flying aircraft.
     """
     if profile is AttackProfile.POPUP:
         return AttackSettings(release_altitude_m(target, POPUP_HEIGHT), "Dive")
     if profile in (AttackProfile.SLED, AttackProfile.LOFT):
-        height = low
+        height = max(low, MIN_RELEASE_HEIGHT, key=lambda d: d.meters)
         bombs = [
             m for m in munitions if ".bombs." in m or m.startswith("weapons.bombs")
         ]

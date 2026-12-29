@@ -77,14 +77,16 @@ def test_ai_flights_fly_the_sled_instead_of_a_loft() -> None:
     assert flown_profile(flight(profile=AttackProfile.POPUP)) is AttackProfile.POPUP
 
 
-def test_rough_or_unknown_ground_is_flown_higher() -> None:
+def test_only_ai_flights_fly_higher_over_rough_or_unknown_ground() -> None:
     flat = Terrain(meters(60))
     hills = Terrain(meters(400))
     unknown = Terrain(None)
     mountains = Terrain(meters(1200))
-    assert low_height(flat) == feet(500)
-    assert low_height(hills) == feet(1000)
-    assert low_height(unknown) == feet(1000)
+    assert low_height(flat, has_players=False) == feet(300)
+    assert low_height(hills, has_players=False) == feet(1000)
+    assert low_height(unknown, has_players=False) == feet(1000)
+    for terrain in (flat, hills, unknown):
+        assert low_height(terrain, has_players=True) == feet(300)
     assert mountains.mountainous and not hills.mountainous
     assert not unknown.mountainous and unknown.rough
 
@@ -124,6 +126,11 @@ def test_release_altitudes_are_measured_from_the_target_ground(
     )
     assert retarded is not None
     assert retarded.altitude_m == pytest.approx(400 + feet(500).meters)
+
+    # A lower run-in does not lower the AI's release.
+    low = attack_settings(AttackProfile.SLED, feet(300), target, guided)
+    assert low is not None
+    assert low.altitude_m == pytest.approx(400 + feet(500).meters)
 
     popup = attack_settings(AttackProfile.POPUP, feet(500), target, guided)
     assert popup is not None and popup.attack_type == "Dive"

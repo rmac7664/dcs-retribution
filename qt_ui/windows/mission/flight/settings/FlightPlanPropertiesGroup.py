@@ -212,9 +212,10 @@ class FlightPlanPropertiesGroup(QWidget):
                 "target and a dive attack.\n"
                 "Loft: low run-in to a pull-up point, for the pilot to toss the bombs. "
                 "DCS AI cannot loft, so an AI flight flies the sled instead.\n\n"
-                "The low legs are flown 500 ft above the ground, or 1,000 ft where "
-                "the ground is hilly or its height could not be checked. An AI flight "
-                "whose run-in crosses mountains keeps the normal profile.\n\n"
+                "The low legs are flown 300 ft above the ground. AI flights fly them "
+                "at 1,000 ft where the ground is hilly or its height could not be "
+                "checked, and keep the normal profile if the run-in crosses "
+                "mountains.\n\n"
                 "DEAD flights carrying anti-radiation missiles keep the normal "
                 "profile. Anti-ship flights only fly the route low."
             )

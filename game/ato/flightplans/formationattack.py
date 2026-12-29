@@ -553,8 +553,8 @@ class FormationAttackBuilder(IBuilder[FlightPlanT, LayoutT], ABC):
         """Brings the run-in, the attack and the egress down low, if the flight asked.
 
         The low legs are heights above the ground, which the AI follows over hills.
-        The height is raised where the ground is rough or its height unknown, and an
-        AI flight whose run-in crosses mountains keeps the normal profile.
+        AI flights fly higher where the ground is rough or its height unknown, and
+        keep the normal profile if the run-in crosses mountains.
         """
         from game.ato import attackprofile
         from game.ato.attackprofile import AttackProfile
@@ -581,7 +581,9 @@ class FormationAttackBuilder(IBuilder[FlightPlanT, LayoutT], ABC):
         terrain = attackprofile.terrain_along(legs)
         if terrain.mountainous and self.flight.client_count == 0:
             return
-        height = attackprofile.low_height(terrain)
+        height = attackprofile.low_height(
+            terrain, has_players=self.flight.client_count > 0
+        )
         # Weapons launched from far out: no pull-up or pop-up point, and the climb
         # out starts from the launch point.
         standoff = bool(layout.targets) and (
